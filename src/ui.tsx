@@ -8,7 +8,7 @@ export function Brand() {
     <a className="brand" href="/" aria-label="Kroužek banování – domů">
       <img
         className="brand-logo"
-        src="/art/krouzek-banovani.png"
+        src="/assets/krouzek-banovani.png"
         alt=""
       />
     </a>
