@@ -44,6 +44,16 @@ test("map banners, results, responsive board and broadcast layouts", async ({
   await expect(page.locator(".map-row.AVAILABLE")).toHaveCount(7);
   await expect(page.locator(".connection.on")).toBeVisible();
   await capture("waiting-admin");
+  await page.goto(admin);
+  await page.getByRole("button", { name: "links", exact: true }).click();
+  const overlaySettings = page.locator(".obs-settings");
+  await overlaySettings.locator("summary").click();
+  await expect(overlaySettings.locator("select").first()).toHaveValue(
+    "pillars",
+  );
+  await expect(overlaySettings.locator('input[readonly]')).toHaveValue(
+    /layout=pillars/,
+  );
   await move("ready", { team: "A" });
   await move("ready", { team: "B" });
   await move("start");
@@ -94,7 +104,7 @@ test("map banners, results, responsive board and broadcast layouts", async ({
     await capture("team-" + width + "x" + height);
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
-  for (const layout of ["compact", "full", "minimal", "results"]) {
+  for (const layout of ["compact", "full", "pillars", "minimal", "results"]) {
     await page.goto(links.overlay + "?layout=" + layout);
     await expect(page.locator(".obs-" + layout)).toBeVisible();
     await expect(page.locator(".obs-map")).toHaveCount(
@@ -112,6 +122,22 @@ test("map banners, results, responsive board and broadcast layouts", async ({
     );
     expect(transparent).toBe(true);
     expect(await page.locator("button,nav,header").count()).toBe(0);
+    if (layout === "pillars") {
+      await expect(page.locator(".obs-map.BAN")).toHaveCount(2);
+      const pillarLayout = await page.locator(".obs-pillars .obs-maps").evaluate((grid) => {
+        const bounds = grid.getBoundingClientRect();
+        const pillars = [...grid.children].map((item) => item.getBoundingClientRect());
+        return {
+          grid: bounds,
+          pillars,
+          grayscale: getComputedStyle(grid.querySelector(".obs-map.BAN .map-image")).filter,
+        };
+      });
+      expect(pillarLayout.grayscale).toContain("grayscale(1)");
+      expect(pillarLayout.pillars.every((pillar) =>
+        Math.abs(pillar.height - pillarLayout.grid.height) < 1,
+      )).toBe(true);
+    }
     await capture("obs-" + layout);
   }
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -131,6 +157,14 @@ test("map banners, results, responsive board and broadcast layouts", async ({
     ["BAN", "Dust2"],
   ])
     await move("action", { action, map });
+  await page.goto(links.overlay + "?layout=pillars");
+  await expect(page.locator(".obs-decider-reveal")).toBeVisible();
+  await expect(page.locator(".obs-decider-caption h1")).toHaveText("Cache");
+  await expect(page.locator(".obs-decider-reveal .map-image")).toHaveAttribute(
+    "src",
+    "/assets/maps/cache.webp",
+  );
+  await capture("obs-decider");
   await page.goto(links.overlay + "?layout=results");
   await expect(page.locator(".obs-map.order")).toHaveCount(3);
   await capture("obs-final-results");

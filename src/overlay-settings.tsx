@@ -7,7 +7,9 @@ export function OverlaySettings({
   link: string;
   copy: (url: string) => void;
 }) {
-  const [params, setParams] = useState(new URLSearchParams());
+  const [params, setParams] = useState(
+    () => new URLSearchParams("layout=pillars"),
+  );
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);
     next.set(key, value);
@@ -22,12 +24,14 @@ export function OverlaySettings({
         <label>
           Layout
           <select
-            value={params.get("layout") || "compact"}
+            value={params.get("layout") || "pillars"}
             onChange={(e) => change("layout", e.target.value)}
           >
-            {["compact", "full", "results", "minimal"].map((x) => (
-              <option key={x}>{x}</option>
-            ))}
+            <option value="compact">Compact</option>
+            <option value="full">Full</option>
+            <option value="pillars">Full-screen pillars</option>
+            <option value="results">Results</option>
+            <option value="minimal">Minimal</option>
           </select>
         </label>
         <label>

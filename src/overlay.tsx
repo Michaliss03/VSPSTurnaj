@@ -15,7 +15,7 @@ function visible(key: string, initial = true) {
   return params.has(key) ? params.get(key) !== "false" : initial;
 }
 const requested = params.get("layout") || "compact";
-const layout = ["compact", "full", "results", "minimal"].includes(requested)
+const layout = ["compact", "full", "pillars", "results", "minimal"].includes(requested)
   ? requested
   : "compact";
 const accent = params.get("accent") || "";
@@ -38,12 +38,17 @@ export function Broadcast({
       : match.settings.maps.filter(
           (name) => visible("banned") || decision(match, name).kind !== "BAN",
         );
+  const decider =
+    layout === "pillars"
+      ? match.order.find((item) => item.action === "DECIDER")
+      : undefined;
   const style = {
     "--obs-accent": /^#?[\da-f]{6}$/i.test(accent)
       ? "#" + accent.replace("#", "")
       : "#55d4ee",
     "--panel-opacity": bounded("opacity", 0.87, 0, 1),
     "--obs-scale": scale,
+    "--obs-map-count": maps.length,
   } as CSSProperties;
   return (
     <main
@@ -109,6 +114,16 @@ export function Broadcast({
           </div>
         )}
       </div>
+      {decider && (
+        <div className="obs-decider-reveal">
+          <MapImage name={decider.map} />
+          <div className="obs-decider-caption">
+            <span>DECIDER MAP</span>
+            <h1>{decider.map}</h1>
+            <p>{match.settings.title}</p>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
