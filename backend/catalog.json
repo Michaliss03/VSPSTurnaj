@@ -1,0 +1,23 @@
+{
+  "maps": [
+    "Ancient",
+    "Anubis",
+    "Cache",
+    "Dust2",
+    "Inferno",
+    "Mirage",
+    "Nuke",
+    "Overpass",
+    "Train",
+    "Vertigo"
+  ],
+  "preset": [
+    "Ancient",
+    "Anubis",
+    "Dust2",
+    "Inferno",
+    "Mirage",
+    "Nuke",
+    "Train"
+  ]
+}

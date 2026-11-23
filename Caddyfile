@@ -1,0 +1,15 @@
+{
+    log default {
+        exclude http.log.error http.log.access
+    }
+}
+
+{$DOMAIN} {
+    encode zstd gzip
+    header Strict-Transport-Security "max-age=31536000"
+    request_body {
+        max_size 420KB
+    }
+    reverse_proxy api:8000
+}
+

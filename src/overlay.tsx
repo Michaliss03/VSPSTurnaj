@@ -1,0 +1,114 @@
+import type { CSSProperties } from "react";
+import { Match, Team } from "./model";
+import { MapImage, decision } from "./maps";
+
+const params = new URLSearchParams(location.search);
+function bounded(key: string, fallback: number, min: number, max: number) {
+  const raw = params.get(key);
+  if (!raw?.trim()) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : fallback;
+}
+function visible(key: string, initial = true) {
+  return params.has(key) ? params.get(key) !== "false" : initial;
+}
+const requested = params.get("layout") || "compact";
+const layout = ["compact", "full", "results", "minimal"].includes(requested)
+  ? requested
+  : "compact";
+const accent = params.get("accent") || "";
+const scale = bounded("scale", 1, 0.5, 1.5);
+
+export function Broadcast({
+  match,
+  turn,
+  clock,
+  online,
+}: {
+  match: Match;
+  turn: string;
+  clock: number | null;
+  online: boolean;
+}) {
+  const maps =
+    layout === "results" || layout === "minimal"
+      ? match.order.map((p) => p.map)
+      : match.settings.maps.filter(
+          (name) => visible("banned") || decision(match, name).kind !== "BAN",
+        );
+  const style = {
+    "--obs-accent": /^#?[\da-f]{6}$/i.test(accent)
+      ? "#" + accent.replace("#", "")
+      : "#55d4ee",
+    "--panel-opacity": bounded("opacity", 0.87, 0, 1),
+    "--obs-scale": scale,
+  } as CSSProperties;
+  return (
+    <main
+      className={
+        "obs-stage " +
+        (params.get("position") === "top" ? "top" : "bottom") +
+        (visible("transparent") ? "" : " opaque")
+      }
+      style={style}
+    >
+      <div className={"obs-unit obs-" + layout}>
+        <div className="obs-head">
+          <div className="obs-teams">
+            {(["A", "B"] as Team[]).map((t) => (
+              <span key={t}>
+                {t === "B" && <em>vs</em>}
+                {visible("logos") && match.teams[t].logo && (
+                  <img alt="" src={match.teams[t].logo} />
+                )}
+                <b>{match.teams[t].name}</b>
+              </span>
+            ))}
+          </div>
+          <span className="obs-format">BO{match.settings.format}</span>
+          <span className="obs-turn">{online ? turn : "Reconnecting"}</span>
+          {visible("timer") && clock !== null && <time>{clock}s</time>}
+        </div>
+        {maps.length > 0 && (
+          <div className="obs-maps">
+            {maps.map((name) => {
+              const { kind, position, by } = decision(match, name);
+              const pick = match.order.find((p) => p.map === name);
+              return (
+                <div
+                  key={name}
+                  className={"obs-map " + kind + (position ? " order" : "")}
+                >
+                  {layout !== "minimal" && <MapImage name={name} />}
+                  <strong>{name}</strong>
+                  <small>
+                    {position ? "Map " + position + " · " : ""}
+                    {kind === "AVAILABLE" ? "Available" : kind.toLowerCase()}
+                    {by ? " · " + by : ""}
+                  </small>
+                  {layout === "results" && pick?.chooser && (
+                    <small>
+                      {match.teams[pick.chooser].name} · {pick.side}
+                    </small>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {visible("history", false) && match.history.length > 0 && (
+          <div className="obs-history">
+            {match.history.map((h) => (
+              <span key={h.step}>
+                {h.step}. {h.team && match.teams[h.team].name + " · "}
+                {h.action} {h.map} {h.side}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
