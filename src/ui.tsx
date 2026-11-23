@@ -5,12 +5,12 @@ import { MapBanner } from "./maps";
 
 export function Brand() {
   return (
-    <a className="brand" href="/" aria-label="Vetoline home">
-      <i className="mark">
-        <b />
-        <b />
-      </i>
-      VETO<span>LINE</span>
+    <a className="brand" href="/" aria-label="Kroužek banování – domů">
+      <img
+        className="brand-logo"
+        src="/art/krouzek-banovani.png"
+        alt=""
+      />
     </a>
   );
 }

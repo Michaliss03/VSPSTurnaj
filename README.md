@@ -1,4 +1,4 @@
-# Vetoline
+# Kroužek banování
 
 A CS2 map veto room for two captains, one tournament administrator and live spectators. The same match also drives a transparent OBS browser source.
 

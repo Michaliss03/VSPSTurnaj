@@ -129,22 +129,12 @@ header {
 .brand:hover {
   text-decoration: none;
 }
-.brand span {
-  color: var(--accent);
-}
-.mark {
-  width: 23px;
-  display: flex;
-  gap: 2px;
-  transform: skewX(-18deg);
-}
-.mark b {
-  width: 7px;
-  height: 16px;
-  background: var(--accent);
-}
-.mark b:first-child {
-  height: 10px;
+.brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 88% center;
 }
 .nav nav {
   display: flex;

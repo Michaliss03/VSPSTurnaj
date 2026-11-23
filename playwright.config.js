@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const directory = mkdtempSync(path.join(tmpdir(), "vetoline-e2e-"));
+const directory = mkdtempSync(path.join(tmpdir(), "krouzek-banovani-e2e-"));
 export default defineConfig({
   testDir: "./tests/browser",
   workers: 1,

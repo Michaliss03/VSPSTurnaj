@@ -51,7 +51,7 @@ async def timers():
                 if s:
                     notify(mid,"timer:updated")
         except OperationalError:
-            logging.getLogger("vetoline").warning("Timer database unavailable; retrying.")
+            logging.getLogger("krouzek-banovani").warning("Timer database unavailable; retrying.")
             await asyncio.sleep(1)
 
 
@@ -65,7 +65,7 @@ async def lifespan(app):
         await task
 
 
-app = FastAPI(title="Vetoline match API",lifespan=lifespan,docs_url=None,redoc_url=None)
+app = FastAPI(title="Kroužek banování match API",lifespan=lifespan,docs_url=None,redoc_url=None)
 
 
 def origin_ok(scope):
