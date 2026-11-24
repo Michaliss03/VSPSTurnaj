@@ -53,7 +53,7 @@ test("live bans expand, show their name, and return the pillars in sequence", as
   await move("ready", { team: "A" });
   await move("ready", { team: "B" });
   await move("start");
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(links.overlay + "?layout=pillars");
   await expect(page.getByText("Reconnecting", { exact: true })).toHaveCount(0);
@@ -64,8 +64,12 @@ test("live bans expand, show their name, and return the pillars in sequence", as
     }),
   );
   await move("action", { action: "BAN", map: "Inferno" });
-  await expect(page.locator(".obs-ban-caption h1")).toHaveText("Inferno");
-  await expect(page.locator(".obs-ban-caption span")).toHaveText("BAN");
+  await expect(page.locator(".obs-action-caption h1")).toHaveText("Inferno");
+  await expect(page.locator(".obs-action-caption span")).toHaveText("BAN");
+  await expect(page.locator(".obs-action-reveal")).toHaveCSS(
+    "animation-name",
+    "obs-ban-expand",
+  );
   const atTime = (time) =>
     page.evaluate((time) => {
       for (const animation of document
@@ -79,13 +83,13 @@ test("live bans expand, show their name, and return the pillars in sequence", as
         return { x, y, width, height };
       };
       return {
-        reveal: rect(document.querySelector(".obs-ban-reveal")),
-        left: rect(document.querySelector(".obs-ban-away-left")),
-        right: rect(document.querySelector(".obs-ban-away-right")),
-        caption: getComputedStyle(document.querySelector(".obs-ban-caption"))
+        reveal: rect(document.querySelector(".obs-action-reveal")),
+        left: rect(document.querySelector(".obs-action-away-left")),
+        right: rect(document.querySelector(".obs-action-away-right")),
+        caption: getComputedStyle(document.querySelector(".obs-action-caption"))
           .opacity,
         filter: getComputedStyle(
-          document.querySelector(".obs-ban-reveal .map-image"),
+          document.querySelector(".obs-action-reveal .map-image"),
         ).filter,
       };
     }, time);
@@ -105,10 +109,10 @@ test("live bans expand, show their name, and return the pillars in sequence", as
   await expect(page.locator(".obs-map.AVAILABLE").first()).toContainText(
     "Ancient",
   );
-  await expect(page.locator(".obs-ban-caption h1")).toHaveText("Ancient", {
+  await expect(page.locator(".obs-action-caption h1")).toHaveText("Ancient", {
     timeout: 5000,
   });
-  await expect(page.locator(".obs-ban-reveal")).toHaveCount(0, {
+  await expect(page.locator(".obs-action-reveal")).toHaveCount(0, {
     timeout: 7000,
   });
   await expect(page.locator(".obs-map")).toHaveCount(7);
@@ -161,21 +165,22 @@ for (const format of [1, 3, 5]) {
       await move("action", { action: actions[i], map: maps[i] });
 
     await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(links.overlay + "?layout=pillars");
     await expect(page.getByText("Reconnecting", { exact: true })).toHaveCount(
       0,
     );
     await expect(page.locator(".obs-map")).toHaveCount(7);
     await move("action", { action: actions[5], map: maps[5] });
-    const animated = page.locator(
+    const reveal = page.locator(
       actions[5] === "BAN"
-        ? ".obs-ban-reveal .map-image"
-        : ".obs-animate-pick .map-image",
+        ? ".obs-action-reveal-ban"
+        : ".obs-action-reveal-pick",
     );
-    await expect(animated).toHaveCount(1);
-    await expect(animated).toHaveCSS(
-      "animation-name",
-      actions[5] === "BAN" ? "obs-ban-image" : "none",
+    await expect(reveal).toHaveCount(1);
+    await expect(reveal).toHaveCSS("animation-name", "obs-ban-expand");
+    await expect(reveal.locator(".obs-action-caption span")).toHaveText(
+      actions[5],
     );
     await expect(page.locator(".obs-decider-caption h1")).toHaveText("Cache", {
       timeout: 8000,

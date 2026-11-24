@@ -44,8 +44,8 @@ export function Broadcast({
     attempt: match.attempt,
     step: match.history.length,
   });
-  const banPillar = useRef<HTMLDivElement>(null);
-  const banReveal = useRef<HTMLDivElement>(null);
+  const actionPillar = useRef<HTMLDivElement>(null);
+  const actionReveal = useRef<HTMLDivElement>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
   const active = layout === "pillars" ? events[0] : undefined;
   useLayoutEffect(() => {
@@ -67,12 +67,11 @@ export function Broadcast({
   }, [match.attempt, match.history]);
   useEffect(() => {
     if (!active) return;
-    const duration =
-      active.action === "BAN"
-        ? 5200
-        : active.action === "DECIDER"
-          ? 4200
-          : 1800;
+    const duration = ["BAN", "PICK"].includes(active.action)
+      ? 5200
+      : active.action === "DECIDER"
+        ? 4200
+        : 1800;
     const timer = window.setTimeout(
       () => setEvents((queue) => queue.slice(1)),
       duration,
@@ -80,10 +79,14 @@ export function Broadcast({
     return () => window.clearTimeout(timer);
   }, [active]);
   useLayoutEffect(() => {
-    if (active?.action !== "BAN" || !banPillar.current || !banReveal.current)
+    if (
+      !["BAN", "PICK"].includes(active?.action || "") ||
+      !actionPillar.current ||
+      !actionReveal.current
+    )
       return;
-    const rect = banPillar.current.getBoundingClientRect();
-    const style = banReveal.current.style;
+    const rect = actionPillar.current.getBoundingClientRect();
+    const style = actionReveal.current.style;
     style.setProperty(
       "--ban-left",
       (rect.left / window.innerWidth) * 100 + "vw",
@@ -132,7 +135,9 @@ export function Broadcast({
         events.length === 0))
       ? match.order.find((item) => item.action === "DECIDER")
       : undefined;
-  const banIndex = active?.action === "BAN" ? maps.indexOf(active.map) : -1;
+  const actionIndex = ["BAN", "PICK"].includes(active?.action || "")
+    ? maps.indexOf(active?.map || "")
+    : -1;
   const style = {
     "--obs-accent": /^#?[\da-f]{6}$/i.test(accent)
       ? "#" + accent.replace("#", "")
@@ -181,8 +186,8 @@ export function Broadcast({
                 <div
                   key={name}
                   ref={
-                    active?.action === "BAN" && active.map === name
-                      ? banPillar
+                    actionIndex >= 0 && active?.map === name
+                      ? actionPillar
                       : undefined
                   }
                   className={
@@ -192,11 +197,11 @@ export function Broadcast({
                     (active?.map === name && active.action !== "DECIDER"
                       ? " obs-animate-" + active.action.toLowerCase()
                       : "") +
-                    (banIndex < 0 || index === banIndex
+                    (actionIndex < 0 || index === actionIndex
                       ? ""
-                      : index < banIndex
-                        ? " obs-ban-away-left"
-                        : " obs-ban-away-right")
+                      : index < actionIndex
+                        ? " obs-action-away-left"
+                        : " obs-action-away-right")
                   }
                 >
                   {layout !== "minimal" && <MapImage name={name} />}
@@ -232,11 +237,17 @@ export function Broadcast({
           </div>
         )}
       </div>
-      {active?.action === "BAN" && (
-        <div key={active.step} ref={banReveal} className="obs-ban-reveal">
+      {["BAN", "PICK"].includes(active?.action || "") && active && (
+        <div
+          key={active.step}
+          ref={actionReveal}
+          className={
+            "obs-action-reveal obs-action-reveal-" + active.action.toLowerCase()
+          }
+        >
           <MapImage name={active.map} />
-          <div className="obs-ban-caption">
-            <span>BAN</span>
+          <div className="obs-action-caption">
+            <span>{active.action === "BAN" ? "BAN" : "PICK"}</span>
             <h1>{active.map}</h1>
             {active.team && <p>{match.teams[active.team].name}</p>}
           </div>

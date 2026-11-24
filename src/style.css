@@ -961,17 +961,15 @@ html.overlay-document,
   z-index: -1;
   background: rgba(145, 151, 155, 0.42);
 }
-.obs-pillars .obs-animate-ban {
+.obs-pillars .obs-animate-ban,
+.obs-pillars .obs-animate-pick {
   visibility: hidden;
 }
-.obs-pillars .obs-ban-away-left {
+.obs-pillars .obs-action-away-left {
   animation: obs-ban-away-left 5.2s ease-in-out both;
 }
-.obs-pillars .obs-ban-away-right {
+.obs-pillars .obs-action-away-right {
   animation: obs-ban-away-right 5.2s ease-in-out both;
-}
-.obs-pillars .obs-animate-pick {
-  animation: obs-pick 1.8s ease-in-out;
 }
 .obs-series .obs-map {
   animation: obs-series-enter 0.7s ease-out both;
@@ -1010,7 +1008,7 @@ html.overlay-document,
   0%, 20% { opacity: 0; }
   55%, 100% { opacity: 1; }
 }
-.obs-ban-reveal {
+.obs-action-reveal {
   position: fixed;
   z-index: 4;
   left: 0;
@@ -1025,7 +1023,7 @@ html.overlay-document,
   background: #101416;
   animation: obs-ban-expand 5.2s ease-in-out both;
 }
-.obs-ban-reveal::after {
+.obs-action-reveal::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1033,34 +1031,37 @@ html.overlay-document,
   background: rgba(145, 151, 155, 0.42);
   animation: obs-ban-shade 5.2s ease-in-out both;
 }
-.obs-ban-reveal .map-image {
+.obs-action-reveal-ban .map-image {
   filter: grayscale(1) brightness(0.38);
   animation: obs-ban-image 5.2s ease-in-out both;
 }
-.obs-ban-caption {
+.obs-action-caption {
   text-align: center;
   padding: 2rem;
   text-shadow: 0 2px 24px #000;
   animation: obs-ban-caption 5.2s ease-in-out both;
 }
-.obs-ban-caption span {
+.obs-action-caption span {
   color: var(--ban);
   font-size: clamp(1.5rem, 3vw, 3rem);
   font-weight: 800;
   letter-spacing: 0.2em;
 }
-.obs-ban-caption h1 {
+.obs-action-caption h1 {
   font-size: clamp(4rem, 12vw, 12rem);
   line-height: 1;
   overflow-wrap: anywhere;
   text-transform: uppercase;
 }
-.obs-ban-caption p {
+.obs-action-caption p {
   margin-top: 1em;
   font-size: clamp(1rem, 2vw, 1.8rem);
 }
-@keyframes obs-pick {
-  50% { box-shadow: inset 0 0 0 5px var(--pick); }
+.obs-action-reveal-pick::after {
+  background: rgba(8, 24, 21, 0.3);
+}
+.obs-action-reveal-pick .obs-action-caption span {
+  color: var(--pick);
 }
 @keyframes obs-series-enter {
   from { opacity: 0; transform: translateY(3%); }
@@ -1094,19 +1095,6 @@ html.overlay-document,
 @keyframes obs-reveal {
   from { opacity: 0; transform: scale(1.05); }
   to { opacity: 1; transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .obs-pillars .obs-map,
-  .obs-pillars .obs-map .map-image,
-  .obs-pillars .obs-map::after,
-  .obs-ban-reveal,
-  .obs-ban-reveal::after,
-  .obs-ban-reveal .map-image,
-  .obs-ban-caption,
-  .obs-decider-reveal .map-image,
-  .obs-decider-caption {
-    animation: none;
-  }
 }
 .obs-decider-caption {
   text-align: center;
