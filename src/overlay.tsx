@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { GameEvent, Match, Team } from "./model";
 import { MapImage, decision } from "./maps";
 
@@ -38,8 +44,11 @@ export function Broadcast({
     attempt: match.attempt,
     step: match.history.length,
   });
+  const banPillar = useRef<HTMLDivElement>(null);
+  const banReveal = useRef<HTMLDivElement>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
-  useEffect(() => {
+  const active = layout === "pillars" ? events[0] : undefined;
+  useLayoutEffect(() => {
     if (layout !== "pillars") return;
     const previous = observed.current;
     if (
@@ -57,27 +66,62 @@ export function Broadcast({
     if (additions.length) setEvents((queue) => [...queue, ...additions]);
   }, [match.attempt, match.history]);
   useEffect(() => {
-    if (layout !== "pillars" || events.length === 0) return;
-    const duration = events[0].action === "DECIDER" ? 4200 : 1800;
+    if (!active) return;
+    const duration =
+      active.action === "BAN"
+        ? 5200
+        : active.action === "DECIDER"
+          ? 4200
+          : 1800;
     const timer = window.setTimeout(
       () => setEvents((queue) => queue.slice(1)),
       duration,
     );
     return () => window.clearTimeout(timer);
-  }, [events]);
-  const active = layout === "pillars" ? events[0] : undefined;
+  }, [active]);
+  useLayoutEffect(() => {
+    if (active?.action !== "BAN" || !banPillar.current || !banReveal.current)
+      return;
+    const rect = banPillar.current.getBoundingClientRect();
+    const style = banReveal.current.style;
+    style.setProperty(
+      "--ban-left",
+      (rect.left / window.innerWidth) * 100 + "vw",
+    );
+    style.setProperty(
+      "--ban-top",
+      (rect.top / window.innerHeight) * 100 + "vh",
+    );
+    style.setProperty(
+      "--ban-width",
+      (rect.width / window.innerWidth) * 100 + "vw",
+    );
+    style.setProperty(
+      "--ban-height",
+      (rect.height / window.innerHeight) * 100 + "vh",
+    );
+  }, [active]);
   const finalSeries =
     layout === "pillars" &&
     match.settings.format > 1 &&
     match.vetoComplete &&
     events.length === 0;
+  const pendingSteps = new Set(events.slice(1).map((event) => event.step));
+  const displayedDecision = (name: string) => {
+    const pending = match.history.find(
+      (event) => event.map === name && pendingSteps.has(event.step),
+    );
+    return pending
+      ? { kind: "AVAILABLE", position: 0, by: "" }
+      : decision(match, name);
+  };
   const maps =
     layout === "results" || layout === "minimal" || finalSeries
       ? match.order.map((p) => p.map)
       : match.settings.maps.filter(
           (name) =>
             visible("banned") ||
-            decision(match, name).kind !== "BAN" ||
+            displayedDecision(name).kind !== "BAN" ||
             active?.map === name,
         );
   const decider =
@@ -88,6 +132,7 @@ export function Broadcast({
         events.length === 0))
       ? match.order.find((item) => item.action === "DECIDER")
       : undefined;
+  const banIndex = active?.action === "BAN" ? maps.indexOf(active.map) : -1;
   const style = {
     "--obs-accent": /^#?[\da-f]{6}$/i.test(accent)
       ? "#" + accent.replace("#", "")
@@ -129,19 +174,29 @@ export function Broadcast({
         </div>
         {maps.length > 0 && (
           <div className="obs-maps">
-            {maps.map((name) => {
-              const { kind, position, by } = decision(match, name);
+            {maps.map((name, index) => {
+              const { kind, position, by } = displayedDecision(name);
               const pick = match.order.find((p) => p.map === name);
               return (
                 <div
                   key={name}
+                  ref={
+                    active?.action === "BAN" && active.map === name
+                      ? banPillar
+                      : undefined
+                  }
                   className={
                     "obs-map " +
                     kind +
                     (position ? " order" : "") +
                     (active?.map === name && active.action !== "DECIDER"
                       ? " obs-animate-" + active.action.toLowerCase()
-                      : "")
+                      : "") +
+                    (banIndex < 0 || index === banIndex
+                      ? ""
+                      : index < banIndex
+                        ? " obs-ban-away-left"
+                        : " obs-ban-away-right")
                   }
                 >
                   {layout !== "minimal" && <MapImage name={name} />}
@@ -177,6 +232,16 @@ export function Broadcast({
           </div>
         )}
       </div>
+      {active?.action === "BAN" && (
+        <div key={active.step} ref={banReveal} className="obs-ban-reveal">
+          <MapImage name={active.map} />
+          <div className="obs-ban-caption">
+            <span>BAN</span>
+            <h1>{active.map}</h1>
+            {active.team && <p>{match.teams[active.team].name}</p>}
+          </div>
+        </div>
+      )}
       {decider && (
         <div className="obs-decider-reveal">
           <MapImage name={decider.map} />
