@@ -137,6 +137,8 @@ test("map banners, results, responsive board and broadcast layouts", async ({
       expect(pillarLayout.pillars.every((pillar) =>
         Math.abs(pillar.height - pillarLayout.grid.height) < 1,
       )).toBe(true);
+      expect(pillarLayout.grid.height).toBeGreaterThan(900);
+      expect(pillarLayout.grid.width).toBeGreaterThan(1900);
     }
     await capture("obs-" + layout);
   }
@@ -158,13 +160,11 @@ test("map banners, results, responsive board and broadcast layouts", async ({
   ])
     await move("action", { action, map });
   await page.goto(links.overlay + "?layout=pillars");
-  await expect(page.locator(".obs-decider-reveal")).toBeVisible();
-  await expect(page.locator(".obs-decider-caption h1")).toHaveText("Cache");
-  await expect(page.locator(".obs-decider-reveal .map-image")).toHaveAttribute(
-    "src",
-    "/assets/maps/cache.webp",
-  );
-  await capture("obs-decider");
+  await expect(page.locator(".obs-series .obs-map")).toHaveCount(3);
+  await expect(page.locator(".obs-series .obs-map strong")).toHaveText([
+    "Mirage", "Inferno", "Cache",
+  ]);
+  await expect(page.locator(".obs-decider-reveal")).toHaveCount(0);
   await page.goto(links.overlay + "?layout=results");
   await expect(page.locator(".obs-map.order")).toHaveCount(3);
   await capture("obs-final-results");

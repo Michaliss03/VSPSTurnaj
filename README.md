@@ -44,7 +44,7 @@ Timer values are 0–3600 seconds. Pause preserves remaining time. The first-ava
 
 ### OBS
 
-Add `/overlay/{publicId}` as an OBS Browser Source at 1920×1080, 1600×900 or 1280×720. The default compact bar appears at the bottom of a transparent canvas. The OBS configurator defaults to `?layout=pillars`: maps fill the screen in full-height columns, bans appear in grayscale, and the decider is shown as a full-screen map image and title. Use `?layout=full` for the entire pool, `?layout=results` for the ordered series or `?layout=minimal` for a text summary. Results fill in as maps are selected.
+Add `/overlay/{publicId}` as an OBS Browser Source at 1920×1080, 1600×900 or 1280×720. The default compact bar appears at the bottom of a transparent canvas. The OBS configurator defaults to `?layout=pillars`: maps fill the screen in full-height columns, live bans fade to grayscale, and the decider is revealed full-screen. After the reveal, BO3 and BO5 show the selected maps in order with the picking teams; BO1 keeps the decider full-screen. Opening an overlay shows the current state without replaying old actions. Use `?layout=full` for the entire pool, `?layout=results` for the ordered series or `?layout=minimal` for a text summary. Results fill in as maps are selected.
 
 Example: `?layout=compact&position=top&scale=0.9&opacity=0.8&accent=55d4ee&logos=false&banned=true&timer=true&history=false`. Position is top or bottom. Scale ranges from 0.5 to 1.5, panel opacity from 0 to 1, and accent accepts a six-digit hex color. Canvas transparency defaults to true; explicitly requesting `transparent=false` adds an opaque backdrop. Invalid layout or color values use the defaults.
 

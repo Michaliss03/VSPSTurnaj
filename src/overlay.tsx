@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
-import { Match, Team } from "./model";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { GameEvent, Match, Team } from "./model";
 import { MapImage, decision } from "./maps";
 
 const params = new URLSearchParams(location.search);
@@ -15,7 +15,9 @@ function visible(key: string, initial = true) {
   return params.has(key) ? params.get(key) !== "false" : initial;
 }
 const requested = params.get("layout") || "compact";
-const layout = ["compact", "full", "pillars", "results", "minimal"].includes(requested)
+const layout = ["compact", "full", "pillars", "results", "minimal"].includes(
+  requested,
+)
   ? requested
   : "compact";
 const accent = params.get("accent") || "";
@@ -32,14 +34,58 @@ export function Broadcast({
   clock: number | null;
   online: boolean;
 }) {
+  const observed = useRef({
+    attempt: match.attempt,
+    step: match.history.length,
+  });
+  const [events, setEvents] = useState<GameEvent[]>([]);
+  useEffect(() => {
+    if (layout !== "pillars") return;
+    const previous = observed.current;
+    if (
+      previous.attempt !== match.attempt ||
+      match.history.length < previous.step
+    ) {
+      observed.current = { attempt: match.attempt, step: match.history.length };
+      setEvents([]);
+      return;
+    }
+    const additions = match.history
+      .slice(previous.step)
+      .filter((event) => ["BAN", "PICK", "DECIDER"].includes(event.action));
+    observed.current = { attempt: match.attempt, step: match.history.length };
+    if (additions.length) setEvents((queue) => [...queue, ...additions]);
+  }, [match.attempt, match.history]);
+  useEffect(() => {
+    if (layout !== "pillars" || events.length === 0) return;
+    const duration = events[0].action === "DECIDER" ? 4200 : 1800;
+    const timer = window.setTimeout(
+      () => setEvents((queue) => queue.slice(1)),
+      duration,
+    );
+    return () => window.clearTimeout(timer);
+  }, [events]);
+  const active = layout === "pillars" ? events[0] : undefined;
+  const finalSeries =
+    layout === "pillars" &&
+    match.settings.format > 1 &&
+    match.vetoComplete &&
+    events.length === 0;
   const maps =
-    layout === "results" || layout === "minimal"
+    layout === "results" || layout === "minimal" || finalSeries
       ? match.order.map((p) => p.map)
       : match.settings.maps.filter(
-          (name) => visible("banned") || decision(match, name).kind !== "BAN",
+          (name) =>
+            visible("banned") ||
+            decision(match, name).kind !== "BAN" ||
+            active?.map === name,
         );
   const decider =
-    layout === "pillars"
+    layout === "pillars" &&
+    (active?.action === "DECIDER" ||
+      (match.settings.format === 1 &&
+        match.vetoComplete &&
+        events.length === 0))
       ? match.order.find((item) => item.action === "DECIDER")
       : undefined;
   const style = {
@@ -54,12 +100,17 @@ export function Broadcast({
     <main
       className={
         "obs-stage " +
+        (layout === "pillars" ? "obs-pillars-stage " : "") +
         (params.get("position") === "top" ? "top" : "bottom") +
         (visible("transparent") ? "" : " opaque")
       }
       style={style}
     >
-      <div className={"obs-unit obs-" + layout}>
+      <div
+        className={
+          "obs-unit obs-" + layout + (finalSeries ? " obs-series" : "")
+        }
+      >
         <div className="obs-head">
           <div className="obs-teams">
             {(["A", "B"] as Team[]).map((t) => (
@@ -84,14 +135,26 @@ export function Broadcast({
               return (
                 <div
                   key={name}
-                  className={"obs-map " + kind + (position ? " order" : "")}
+                  className={
+                    "obs-map " +
+                    kind +
+                    (position ? " order" : "") +
+                    (active?.map === name && active.action !== "DECIDER"
+                      ? " obs-animate-" + active.action.toLowerCase()
+                      : "")
+                  }
                 >
                   {layout !== "minimal" && <MapImage name={name} />}
                   <strong>{name}</strong>
                   <small>
                     {position ? "Map " + position + " · " : ""}
-                    {kind === "AVAILABLE" ? "Available" : kind.toLowerCase()}
-                    {by ? " · " + by : ""}
+                    {kind === "AVAILABLE"
+                      ? "Available"
+                      : kind === "PICK"
+                        ? "Picked" + (by ? " by " + by : "")
+                        : kind === "BAN"
+                          ? "Banned" + (by ? " by " + by : "")
+                          : kind.toLowerCase()}
                   </small>
                   {layout === "results" && pick?.chooser && (
                     <small>
