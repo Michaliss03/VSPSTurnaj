@@ -1,4 +1,28 @@
 export type Team = "A" | "B";
+export type Side = "CT" | "T";
+export const oppositeSide = (side: Side): Side => (side === "CT" ? "T" : "CT");
+export type Presentation = {
+  eventId: string;
+  type: "BAN" | "PICK" | "DECIDER" | "SIDE_SELECTION" | "SIDE_RESULT";
+  map: string;
+  team: Team | "admin" | null;
+  startedAt: number;
+  expiresAt: number | null;
+};
+export type PresentationConfig = {
+  banDurationMs: number;
+  pickDurationMs: number;
+  deciderDurationMs: number;
+  sideResultDurationMs: number;
+  transitionDurationMs: number;
+};
+export const presentationDefaults: PresentationConfig = {
+  banDurationMs: 3500,
+  pickDurationMs: 4500,
+  deciderDurationMs: 5500,
+  sideResultDurationMs: 3500,
+  transitionDurationMs: 450,
+};
 export type Identity = { name: string; logo: string };
 export type Step = { action: string; team?: string; mapPosition?: number };
 export type Settings = {
@@ -8,6 +32,9 @@ export type Settings = {
   maps: string[];
   custom: Step[] | null;
   sides: string;
+  sideTiming?: "immediate" | "after_veto";
+  presentation?: PresentationConfig;
+  bo1Label?: "DECIDER" | "MATCH MAP";
   seconds: number;
   timeout: string;
   confirm: boolean;
@@ -27,7 +54,7 @@ export type Pick = {
   action: string;
   team: Team | null;
   chooser: Team | null;
-  side: string | null;
+  side: Side | null;
   method: string | null;
   knifeWinner: Team | null;
 };
@@ -40,6 +67,7 @@ export type Match = {
   cursor: number;
   sequence: Step[];
   current: Step | null;
+  presentation?: Presentation | null;
   teams: Record<Team, Identity & { ready: boolean }>;
   order: Pick[];
   history: GameEvent[];
@@ -72,7 +100,9 @@ export const defaults = (pool: string[]): Settings => ({
   first: "A",
   maps: pool,
   custom: null,
-  sides: "disabled",
+  sides: "opponent",
+  sideTiming: "immediate",
+  presentation: presentationDefaults,
   seconds: 0,
   timeout: "pause",
   confirm: true,

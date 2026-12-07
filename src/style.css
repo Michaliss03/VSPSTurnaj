@@ -961,165 +961,12 @@ html.overlay-document,
   z-index: -1;
   background: rgba(145, 151, 155, 0.42);
 }
-.obs-pillars .obs-animate-ban,
-.obs-pillars .obs-animate-pick {
-  visibility: hidden;
-}
-.obs-pillars .obs-action-away-left {
-  animation: obs-ban-away-left 5.2s ease-in-out both;
-}
-.obs-pillars .obs-action-away-right {
-  animation: obs-ban-away-right 5.2s ease-in-out both;
-}
-.obs-series .obs-map {
-  animation: obs-series-enter 0.7s ease-out both;
-}
-@keyframes obs-ban-image {
-  0%, 20% { filter: grayscale(0) brightness(1); }
-  55%, 100% { filter: grayscale(1) brightness(0.38); }
-}
-@keyframes obs-ban-away-left {
-  0%, 100% { transform: translateX(0); }
-  20%, 75% { transform: translateX(-100vw); }
-}
-@keyframes obs-ban-away-right {
-  0%, 100% { transform: translateX(0); }
-  20%, 75% { transform: translateX(100vw); }
-}
-@keyframes obs-ban-expand {
-  0%, 100% {
-    left: var(--ban-left);
-    top: var(--ban-top);
-    width: var(--ban-width);
-    height: var(--ban-height);
-  }
-  20%, 75% {
-    left: 0;
-    top: 0;
-    width: 100vw;
-    height: 100vh;
-  }
-}
-@keyframes obs-ban-caption {
-  0%, 15%, 90%, 100% { opacity: 0; }
-  25%, 70% { opacity: 1; }
-}
-@keyframes obs-ban-shade {
-  0%, 20% { opacity: 0; }
-  55%, 100% { opacity: 1; }
-}
-.obs-action-reveal {
-  position: fixed;
-  z-index: 4;
-  left: 0;
-  top: 0;
-  width: 100vw;
-  height: 100vh;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  isolation: isolate;
-  color: #fff;
-  background: #101416;
-  animation: obs-ban-expand 5.2s ease-in-out both;
-}
-.obs-action-reveal::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: rgba(145, 151, 155, 0.42);
-  animation: obs-ban-shade 5.2s ease-in-out both;
-}
-.obs-action-reveal-ban .map-image {
-  filter: grayscale(1) brightness(0.38);
-  animation: obs-ban-image 5.2s ease-in-out both;
-}
-.obs-action-caption {
-  text-align: center;
-  padding: 2rem;
-  text-shadow: 0 2px 24px #000;
-  animation: obs-ban-caption 5.2s ease-in-out both;
-}
-.obs-action-caption span {
-  color: var(--ban);
-  font-size: clamp(1.5rem, 3vw, 3rem);
-  font-weight: 800;
-  letter-spacing: 0.2em;
-}
-.obs-action-caption h1 {
-  font-size: clamp(4rem, 12vw, 12rem);
-  line-height: 1;
-  overflow-wrap: anywhere;
-  text-transform: uppercase;
-}
-.obs-action-caption p {
-  margin-top: 1em;
-  font-size: clamp(1rem, 2vw, 1.8rem);
-}
-.obs-action-reveal-pick::after {
-  background: rgba(8, 24, 21, 0.3);
-}
-.obs-action-reveal-pick .obs-action-caption span {
-  color: var(--pick);
+@media (prefers-reduced-motion: no-preference) {
+  .obs-series .obs-map { animation: obs-series-enter 0.7s ease-out both; }
 }
 @keyframes obs-series-enter {
   from { opacity: 0; transform: translateY(3%); }
   to { opacity: 1; transform: translateY(0); }
-}
-.obs-decider-reveal {
-  position: fixed;
-  z-index: 5;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  isolation: isolate;
-  color: #fff;
-  background: #101416;
-}
-.obs-decider-reveal::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(0deg, rgba(6, 9, 12, 0.85), rgba(6, 9, 12, 0.12));
-}
-.obs-decider-reveal .map-image {
-  object-position: center center !important;
-}
-.obs-decider-reveal .map-image,
-.obs-decider-caption {
-  animation: obs-reveal 0.8s ease-out both;
-}
-@keyframes obs-reveal {
-  from { opacity: 0; transform: scale(1.05); }
-  to { opacity: 1; transform: scale(1); }
-}
-.obs-decider-caption {
-  text-align: center;
-  padding: 2rem;
-  text-shadow: 0 2px 24px #000;
-}
-.obs-decider-caption span {
-  display: inline-block;
-  padding: 0.4em 0.8em;
-  border: 1px solid var(--obs-accent);
-  color: var(--obs-accent);
-  font-size: clamp(0.8rem, 1.4vw, 1.2rem);
-  font-weight: 800;
-  letter-spacing: 0.18em;
-}
-.obs-decider-caption h1 {
-  margin-top: 0.15em;
-  font-size: clamp(4rem, 15vw, 14rem);
-  line-height: 1;
-  text-transform: uppercase;
-}
-.obs-decider-caption p {
-  margin-top: 1em;
-  color: #fff;
-  font-size: clamp(1rem, 2vw, 1.8rem);
 }
 .obs-minimal .obs-map {
   height: auto;
@@ -1353,4 +1200,168 @@ html.overlay-document,
   .match-page .map-list {
     gap: 7px;
   }
+}
+
+.team-mark {
+  display: block;
+  object-fit: contain;
+  flex: none;
+  border-radius: 6px;
+  outline: 1px solid #fff3;
+  background: #10182080;
+}
+.team-initials,
+.squad .team-initials,
+.obs-teams .team-initials {
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #fff;
+}
+.obs-teams .team-mark {
+  width: 1.55em;
+  height: 1.55em;
+}
+.cinematic {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  overflow: auto;
+  isolation: isolate;
+  background: #10161c;
+  color: #fff;
+  text-align: center;
+}
+.cinematic > .map-image {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: none;
+  z-index: -2;
+  animation: cinematic-art-in var(--cinematic-fade) ease-out var(--cinematic-elapsed) both;
+}
+.cinematic > .missing-art {
+  position: absolute;
+  inset: auto 0 1rem;
+}
+.cinematic::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, #10172280, #070b11cb),
+    linear-gradient(0deg, #090e1666, #090e1622 70%);
+}
+.cinematic-content {
+  align-self: safe center;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: clamp(.55rem, 1.9vh, 1.35rem);
+  width: min(94%, 68rem);
+  padding: 1rem 0;
+  animation: cinematic-in var(--cinematic-fade) ease-out var(--cinematic-elapsed) both;
+}
+.cinematic-timed {
+  animation: cinematic-exit var(--cinematic-fade) ease-in
+    calc(var(--cinematic-elapsed) + var(--cinematic-fade) + var(--cinematic-hold)) both;
+}
+.cinematic-label {
+  margin: 0;
+  font-weight: 850;
+  font-size: clamp(1.05rem, min(3vw, 4.65vh), 3.25rem);
+  letter-spacing: .16em;
+  color: #ffd58a;
+}
+.cinematic-BAN .cinematic-label { color: #ff8088; }
+.cinematic-PICK .cinematic-label { color: #83f0b0; }
+.cinematic h1 {
+  margin: 0;
+  font-size: clamp(2.4rem, min(8vw, 14vh), 9rem);
+  font-weight: 900;
+  letter-spacing: -.04em;
+  line-height: .96;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.cinematic-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 47rem);
+  gap: clamp(.5rem, 4vw, 3rem);
+}
+.cinematic-team {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .55rem;
+  min-width: 0;
+}
+.cinematic-team h2,
+.cinematic-instruction {
+  margin: 0;
+  font-size: clamp(1rem, min(2.5vw, 4vh), 2.25rem);
+  overflow-wrap: anywhere;
+}
+.cinematic-team .team-mark {
+  width: clamp(3rem, min(14vw, 15vh), 10rem);
+  height: clamp(3rem, min(14vw, 15vh), 10rem);
+  font-size: clamp(1.25rem, 4vw, 3.5rem);
+}
+.cinematic-acting .team-mark {
+  outline-color: #ecce92;
+}
+.cinematic-side,
+.cinematic-options,
+.faction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+}
+.cinematic-side { flex-wrap: wrap; }
+.faction { font-size: clamp(1.15rem, 3vw, 2.75rem); }
+.faction svg { width: .9em; height: .9em; }
+.faction-CT { color: #97d8ff; }
+.faction-T { color: #ffcc80; }
+.cinematic-options {
+  width: min(100%, 29rem);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cinematic-options button {
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  min-height: 48px;
+  background: #101820df;
+  border: 1px solid #ffffff66;
+}
+.cinematic-options button:hover,
+.cinematic-options button:focus-visible {
+  border-color: #fff;
+  background: #263445;
+}
+.cinematic-pause { font-size: .85rem; }
+.cinematic time { font-variant-numeric: tabular-nums; }
+@keyframes cinematic-art-in {
+  from { opacity: .25; }
+  to { opacity: 1; }
+}
+@keyframes cinematic-in {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cinematic-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinematic, .cinematic-content, .cinematic > .map-image { animation: none; }
 }

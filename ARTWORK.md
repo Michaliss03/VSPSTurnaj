@@ -10,7 +10,7 @@ Commercial website or broadcast use calls for a grant covering the particular us
 
 ## Sources and framing
 
-MurkyYT's extractor publishes the game's own map thumbnails and identifies Valve as the owner. The source links below identify the exact revision. The original files are 1920 × 1080. Each delivered image retains the full source width and a 520-pixel-high slice resized to 1440 × 390. The last column identifies the recognizable portion of the displayed map. [Extraction project and attribution](https://github.com/MurkyYT/cs2-map-icons/tree/c7803de13f5ecb318c4bd21756da33c1a712942a)
+MurkyYT's extractor publishes the game's own map thumbnails and identifies Valve as the owner. The source links below identify the exact revision. The original files are 1920 × 1080. Fullscreen presentations use the complete 1920 × 1080 frames as WebP files in `public/assets/maps/full/`, under the same attribution and use terms. The overview banners retain the full source width and a 520-pixel-high slice resized to 1440 × 390. The last column identifies the recognizable portion of the displayed map. [Extraction project and attribution](https://github.com/MurkyYT/cs2-map-icons/tree/c7803de13f5ecb318c4bd21756da33c1a712942a)
 
 | Map | Local asset | Source frame | Source crop, top in px | Visible landmark |
 | --- | --- | --- | ---: | --- |

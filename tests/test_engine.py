@@ -24,6 +24,7 @@ class Tournament(unittest.TestCase):
         tmp.cleanup()
 
     def lobby(self, **kwargs):
+        kwargs.setdefault("presentation", dict(banDurationMs=0, pickDurationMs=0, deciderDurationMs=0, sideResultDurationMs=0))
         self.admin=store.create(NewLobby(settings=Settings(**kwargs)))["admin"].split("=")[1]
         snap=store.snapshot(self.admin,"")
         self.tokens={t:snap["links"][t].split("/")[-1] for t in "AB"}
@@ -47,7 +48,7 @@ class Tournament(unittest.TestCase):
     def test_standard(self):
         for n in [1,3,5]:
             with self.subTest(n=n):
-                self.lobby(format=n,first="B")
+                self.lobby(format=n,first="B",sides="disabled")
                 self.start()
                 self.assertEqual(self.s["current"]["team"],"B")
                 self.veto()
@@ -59,7 +60,7 @@ class Tournament(unittest.TestCase):
                 self.assertEqual(store.snapshot("",self.public)["state"],self.s)
 
     def test_custom(self):
-        self.lobby(maps=["X","Y","Z"],custom=[{"action":"PICK","team":"B"},{"action":"SIDE_PICK","team":"A","mapPosition":1},{"action":"PICK","team":"A"},{"action":"DECIDER"}])
+        self.lobby(sides="disabled",maps=["X","Y","Z"],custom=[{"action":"PICK","team":"B"},{"action":"SIDE_PICK","team":"A","mapPosition":1},{"action":"PICK","team":"A"},{"action":"DECIDER"}])
         self.start()
         self.veto()
         self.do("A","action",action="SIDE_PICK",side="T",map="X")
@@ -71,7 +72,7 @@ class Tournament(unittest.TestCase):
                 Settings(custom=steps)
 
     def test_sides(self):
-        self.lobby(sides="opponent")
+        self.lobby(sides="opponent",sideTiming="after_veto")
         self.start()
         self.veto()
         self.assertTrue(self.s["vetoComplete"])
@@ -84,6 +85,31 @@ class Tournament(unittest.TestCase):
         self.do("admin","knife",team="B")
         self.do("B","action",action="SIDE_PICK",side="T",map=self.s["order"][2]["map"])
         self.assertEqual(self.s["status"],"COMPLETED")
+
+    def test_default_side_policy_across_formats(self):
+        for format in (1, 3, 5):
+            self.lobby(format=format)
+            self.start()
+            for i, action in enumerate(self.s["sequence"][:-1]):
+                actor = action["team"]
+                name = available(self.s)[0]
+                self.do(actor, "action", action=action["action"], map=name)
+                if action["action"] == "PICK":
+                    chooser = "B" if actor == "A" else "A"
+                    self.assertEqual(self.s["current"]["team"], chooser)
+                    self.assertEqual(self.s["presentation"]["map"], name)
+                    with self.assertRaises(RuleError):
+                        self.do("admin", "action", action="SIDE_PICK", side="T", map=name)
+                    self.do(chooser, "action", action="SIDE_PICK", side="CT", map=name)
+                    entry = next(item for item in self.s["order"] if item["map"] == name)
+                    self.assertEqual(entry["chooser"], chooser)
+                    self.assertEqual(entry["method"], "opponent")
+                self.assertEqual(self.s["cursor"], i + 1 if i < 5 else 7)
+            self.assertEqual(self.s["current"]["action"], "KNIFE_RESULT")
+            self.do("admin", "knife", team="A")
+            self.do("A", "action", action="SIDE_PICK", side="T", map=self.s["order"][-1]["map"])
+            self.assertEqual(self.s["status"], "COMPLETED")
+            self.assertEqual(self.s["order"][-1]["method"], "knife")
 
     def test_permissions_reset_revoke(self):
         self.lobby()

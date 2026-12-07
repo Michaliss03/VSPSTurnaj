@@ -8,7 +8,7 @@ export function OverlaySettings({
   copy: (url: string) => void;
 }) {
   const [params, setParams] = useState(
-    () => new URLSearchParams("layout=pillars"),
+    () => new URLSearchParams("mode=cinematic&layout=compact"),
   );
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);
@@ -21,6 +21,16 @@ export function OverlaySettings({
     <details className="obs-settings">
       <summary>Customize OBS browser source</summary>
       <div className="two">
+        <label>
+          Broadcast mode
+          <select
+            value={params.get("mode") || "cinematic"}
+            onChange={(e) => change("mode", e.target.value)}
+          >
+            <option value="cinematic">Cinematic Broadcast</option>
+            <option value="compact">Compact Broadcast</option>
+          </select>
+        </label>
         <label>
           Layout
           <select

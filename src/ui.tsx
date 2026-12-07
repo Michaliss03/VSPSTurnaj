@@ -1,16 +1,21 @@
 import React, { useState } from "react";
-import { Catalog, Settings, Identity, Team, api, err, defaults } from "./model";
+import {
+  Catalog,
+  Settings,
+  Identity,
+  Team,
+  api,
+  err,
+  defaults,
+  presentationDefaults,
+} from "./model";
 
 import { MapBanner } from "./maps";
 
 export function Brand() {
   return (
     <a className="brand" href="/" aria-label="Kroužek banování – domů">
-      <img
-        className="brand-logo"
-        src="/assets/krouzek-banovani.png"
-        alt=""
-      />
+      <img className="brand-logo" src="/assets/krouzek-banovani.png" alt="" />
     </a>
   );
 }
@@ -196,6 +201,7 @@ export function TeamFields({
             r.readAsDataURL(file);
           }}
         />
+        <small>Transparent PNG or WebP recommended.</small>
       </label>
       {value.logo && (
         <button type="button" onClick={() => onChange({ ...value, logo: "" })}>
@@ -363,6 +369,64 @@ export function Config({
               ))}
             </select>
           </label>
+          <div className="two">
+            <label>
+              Side selection timing
+              <select
+                value={s.sideTiming ?? "after_veto"}
+                onChange={(e) =>
+                  put("sideTiming", e.target.value as Settings["sideTiming"])
+                }
+              >
+                <option value="immediate">After each pick</option>
+                <option value="after_veto">After map veto</option>
+              </select>
+            </label>
+            <label>
+              BO1 remaining map label
+              <select
+                value={s.bo1Label ?? "DECIDER"}
+                onChange={(e) =>
+                  put("bo1Label", e.target.value as Settings["bo1Label"])
+                }
+              >
+                <option value="DECIDER">Decider</option>
+                <option value="MATCH MAP">Match map</option>
+              </select>
+            </label>
+          </div>
+          <div className="two">
+            {(
+              Object.keys(
+                presentationDefaults,
+              ) as (keyof typeof presentationDefaults)[]
+            ).map((key) => (
+              <label key={key}>
+                {
+                  {
+                    banDurationMs: "Ban",
+                    pickDurationMs: "Pick",
+                    deciderDurationMs: "Decider",
+                    sideResultDurationMs: "Side result",
+                    transitionDurationMs: "Transition",
+                  }[key]
+                }{" "}
+                duration (ms)
+                <input
+                  type="number"
+                  min="0"
+                  max={key === "transitionDurationMs" ? 2000 : 30000}
+                  value={(s.presentation ?? presentationDefaults)[key]}
+                  onChange={(e) =>
+                    put("presentation", {
+                      ...(s.presentation ?? presentationDefaults),
+                      [key]: Number(e.target.value),
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
           <div className="two">
             <label>
               Turn timer in seconds (0 disables)

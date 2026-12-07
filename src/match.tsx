@@ -6,6 +6,7 @@ import {
   Command,
   Identity,
   Match,
+  oppositeSide,
   Team,
   route,
   token,
@@ -16,6 +17,7 @@ import { OverlaySettings } from "./overlay-settings";
 import { Broadcast } from "./overlay";
 import { MapBanner, decision } from "./maps";
 import { useMatch } from "./live";
+import { Cinematic, TeamLogo } from "./presentation";
 
 function Result({ s }: { s: Match }) {
   return (
@@ -29,10 +31,20 @@ function Result({ s }: { s: Match }) {
           </span>
           {p.side && p.chooser ? (
             <b>
-              {s.teams[p.chooser].name} · {p.side} start
+              {s.teams[p.chooser].name} · {p.side} /{" "}
+              {s.teams[p.chooser === "A" ? "B" : "A"].name} ·{" "}
+              {oppositeSide(p.side)}
             </b>
           ) : (
-            s.settings.sides !== "disabled" && <b>Side pending</b>
+            s.settings.sides !== "disabled" && (
+              <b>
+                {!p.knifeWinner &&
+                (s.settings.sides === "knife" ||
+                  (p.action === "DECIDER" && s.settings.sides === "opponent"))
+                  ? "Knife round determines starting sides"
+                  : "Side pending"}
+              </b>
+            )
           )}
         </div>
       ))}
@@ -110,7 +122,8 @@ export function Board({ cat }: { cat: Catalog }) {
       online &&
       !pending &&
       s.status === "IN_PROGRESS" &&
-      (admin || role === cur?.team),
+      !!cur &&
+      (role === cur.team || (admin && cur.action !== "SIDE_PICK")),
     sideMap = cur?.mapPosition ? s.order[cur.mapPosition - 1]?.map : "";
   const clock = s.deadline
     ? Math.max(0, Math.ceil(s.deadline - (now + offset.current) / 1000))
@@ -147,19 +160,43 @@ export function Board({ cat }: { cat: Catalog }) {
         ? "Your turn — " + task
         : "Waiting for " + teamName(cur.team) + " to " + task
       : banner;
+  const serverNow = (now + offset.current) / 1000;
+  const event =
+    s.status === "IN_PROGRESS" &&
+    s.presentation &&
+    (s.presentation.expiresAt === null || s.presentation.expiresAt > serverNow)
+      ? s.presentation
+      : null;
   if (overlay)
-    return <Broadcast match={s} turn={banner} clock={clock} online={online} />;
+    return (
+      <Broadcast
+        match={s}
+        event={event}
+        now={serverNow}
+        turn={banner}
+        clock={clock}
+        online={online}
+      />
+    );
+  const choosing = canAct && cur?.action === "SIDE_PICK";
+  const choose = (side: string) =>
+    send(
+      {
+        op: "action",
+        action: "SIDE_PICK",
+        map: sideMap,
+        side,
+        ...(cur?.team === "admin" ? { team: assigned } : {}),
+      },
+      s.settings.confirm,
+    );
   const teamHeader = (
     <div className="versus">
       {(["A", "B"] as Team[]).map((t, i) => (
         <React.Fragment key={t}>
           {i === 1 && <small>VS</small>}
           <div className={"squad " + (cur?.team === t ? "acting" : "")}>
-            {s.teams[t].logo ? (
-              <img alt="" className="logo" src={s.teams[t].logo} />
-            ) : (
-              <i className="teamIcon">{t}</i>
-            )}
+            <TeamLogo team={s.teams[t]} className="logo" />
             <div>
               <small>TEAM {t}</small>
               <strong>{s.teams[t].name}</strong>
@@ -177,8 +214,10 @@ export function Board({ cat }: { cat: Catalog }) {
   );
   return (
     <>
-      <Header />
-      <main className="wrap match-page">
+      <div inert={!!event || !!confirm}>
+        <Header />
+      </div>
+      <main className="wrap match-page" inert={!!event || !!confirm}>
         <div className="match-title">
           <div className="match-identity">
             <h1>{s.settings.title}</h1>
@@ -273,7 +312,7 @@ export function Board({ cat }: { cat: Catalog }) {
               </section>
               <aside className="side-column">
                 {" "}
-                {!overlay && canAct && cur?.action === "SIDE_PICK" && (
+                {!event && choosing && (
                   <div className="actions panel">
                     {cur.team === "admin" && (
                       <label>
@@ -386,11 +425,7 @@ export function Board({ cat }: { cat: Catalog }) {
                   )}
                 {s.order.length > 0 && (
                   <section>
-                    <h2>
-                      {s.status === "COMPLETED"
-                        ? "Final map order"
-                        : "Map order"}
-                    </h2>
+                    <h2>{s.vetoComplete ? "Final map order" : "Map order"}</h2>
                     <Result s={s} />
                   </section>
                 )}
@@ -586,41 +621,86 @@ export function Board({ cat }: { cat: Catalog }) {
             </ol>
           </section>
         )}
-        {confirm && (
-          <div className="scrim">
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="confirmtitle"
-              className="panel modal"
-              onKeyDown={(e) => {
-                if (e.key === "Escape") C(null);
-              }}
-            >
-              <small>CONFIRM ACTION</small>
-              <h2 id="confirmtitle">
-                {words(confirm.c.action || confirm.c.op)}{" "}
-                {confirm.c.map || confirm.c.team || "match"}
-                {confirm.c.side ? " · " + confirm.c.side : ""}?
-              </h2>
-              <div className="actions">
-                <button autoFocus onClick={() => C(null)}>
-                  Cancel
-                </button>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    submit(confirm.c, confirm.v);
-                    C(null);
-                  }}
-                >
-                  Confirm {words(confirm.c.action || confirm.c.op)}
-                </button>
-              </div>
+      </main>
+      {event && (
+        <div inert={!!confirm}>
+          <Cinematic
+            key={event.eventId}
+            match={s}
+            event={event}
+            now={serverNow}
+            choose={choosing ? choose : undefined}
+            controls={
+              choosing &&
+              cur.team === "admin" && (
+                <label>
+                  Assign side to{" "}
+                  <select
+                    value={assigned}
+                    onChange={(e) => D(e.target.value as Team)}
+                  >
+                    <option value="A">{teamName("A")}</option>
+                    <option value="B">{teamName("B")}</option>
+                  </select>
+                </label>
+              )
+            }
+            status={
+              event.type === "SIDE_SELECTION" && (
+                <>
+                  {clock !== null && (
+                    <time aria-label="Turn time remaining">{clock}s</time>
+                  )}
+                  {error && <p role="alert">{error}</p>}
+                  {!online && <p role="status">Reconnecting…</p>}
+                  {admin && online && (
+                    <button
+                      className="cinematic-pause"
+                      onClick={() => send({ op: "pause" })}
+                    >
+                      Pause match
+                    </button>
+                  )}
+                </>
+              )
+            }
+          />
+        </div>
+      )}
+      {confirm && (
+        <div className="scrim">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirmtitle"
+            className="panel modal"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") C(null);
+            }}
+          >
+            <small>CONFIRM ACTION</small>
+            <h2 id="confirmtitle">
+              {words(confirm.c.action || confirm.c.op)}{" "}
+              {confirm.c.map || confirm.c.team || "match"}
+              {confirm.c.side ? " · " + confirm.c.side : ""}?
+            </h2>
+            <div className="actions">
+              <button autoFocus onClick={() => C(null)}>
+                Cancel
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  submit(confirm.c, confirm.v);
+                  C(null);
+                }}
+              >
+                Confirm {words(confirm.c.action || confirm.c.op)}
+              </button>
             </div>
           </div>
-        )}
-      </main>
+        </div>
+      )}
     </>
   );
 }

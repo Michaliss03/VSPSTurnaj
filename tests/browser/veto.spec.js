@@ -34,11 +34,22 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
     return p;
   }
   try {
-    const [a, b, view, duplicate, overlay] = await Promise.all(
+    const [a, b, view, duplicate, compact] = await Promise.all(
       ["Team A", "Team B", "Spectator", "Team A", "OBS overlay"].map(join),
     );
+    const overlay = await compact.context().newPage();
+    await overlay.goto(links["OBS overlay"] + "?mode=cinematic");
+    await expect(overlay.locator(".obs-map")).toHaveCount(7);
     await a.getByRole("button", { name: "team", exact: true }).click();
     await a.getByLabel("Team name").fill("Aurora");
+    await a.locator('input[type="file"]').setInputFiles({
+      name: "test-logo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAADwAAAAeCAYAAABwmH1PAAAAY0lEQVR4nO3YsQ2AMAwAwThKRZ016FmIHTICO7AQW4UVIiFA+vzVLvxy51jqmmaS/17gawbTGUxnMJ3BdGV0sF1nf3ORp45tj5G56S5sMJ3BdAbTGUwX/rTgDKYzmM5gOoPpboHuBNOQ+wGZAAAAAElFTkSuQmCC",
+        "base64",
+      ),
+    });
     await a.getByRole("button", { name: "Save team A" }).click();
     await expect(view.getByText("Aurora", { exact: true })).toBeVisible();
     await a.getByRole("button", { name: "board", exact: true }).click();
@@ -73,9 +84,9 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       map: "Ancient",
     };
     const race = await Promise.all(
-      [a, duplicate].map((p, i) =>
+      [a, duplicate].map((p) =>
         p.evaluate(
-          async ({ credential, body, i }) =>
+          async ({ credential, body }) =>
             (
               await fetch("/api/command", {
                 method: "POST",
@@ -85,30 +96,166 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
                 },
                 body: JSON.stringify({
                   ...body,
-                  map: i ? "Mirage" : "Ancient",
                 }),
               })
             ).status,
-          { credential, body, i },
+          { credential, body },
         ),
       ),
     );
     expect(race.sort()).toEqual([200, 409]);
+    await expect(view.locator(".cinematic-BAN h1")).toHaveText("Ancient");
+    await expect(overlay.locator(".cinematic-BAN h1")).toHaveText("Ancient");
+    await expect(compact.locator(".cinematic")).toHaveCount(0);
+    const during = await (
+      await request.get("/api/state", {
+        headers: { Authorization: "Bearer " + credential },
+      })
+    ).json();
+    expect(during.state.current).toBeNull();
+    expect(
+      (
+        await request.post("/api/command", {
+          headers: {
+            Authorization:
+              "Bearer " + new URL(links["Team B"]).pathname.split("/").pop(),
+          },
+          data: { ...body, map: "Dust2", version: during.state.version },
+        })
+      ).status(),
+    ).toBe(409);
+    await overlay.reload();
+    await expect(overlay.locator(".cinematic-BAN h1")).toHaveText("Ancient");
     await expect(view.locator(".history li")).toHaveCount(1);
+    await expect(overlay.locator(".cinematic")).toHaveCount(0);
     await b.evaluate(() => window.disconnectMatch());
     await expect(b.getByText("Reconnecting", { exact: true })).toBeVisible();
     await expect(b.getByText("Connected", { exact: true })).toBeVisible();
-    for (const [i, p] of [b, a, b, a, b].entries()) {
-      const button = p.locator("button.map-row:enabled").first();
-      await button.click();
-      await p
+    async function mapAction(captain, name, action) {
+      await captain
+        .getByRole("button", { name: name + " available" })
+        .click({ timeout: 8000 });
+      await captain
         .getByRole("dialog")
-        .getByRole("button", { name: /Confirm (ban|pick)/i })
+        .getByRole("button", { name: "Confirm " + action })
         .click();
-      await expect(view.locator(".history li")).toHaveCount(
-        i === 4 ? 7 : i + 2,
-      );
+      await expect(
+        overlay.locator(".cinematic-" + action.toUpperCase() + " h1"),
+      ).toHaveText(name);
     }
+    const startingSides = async (captain, other, name, side, expected) => {
+      const waiting = overlay.locator(".cinematic-SIDE_SELECTION");
+      await expect(waiting.locator("h1")).toHaveText(name, { timeout: 7000 });
+      await expect(waiting.getByRole("button")).toHaveCount(0);
+      await expect(other.locator(".cinematic").getByRole("button")).toHaveCount(
+        0,
+      );
+      const publicId = new URL(links.Spectator).pathname.split("/").pop();
+      const { state: pending } = await (
+        await request.get("/api/state?public=" + publicId)
+      ).json();
+      const data = {
+        op: "action",
+        version: pending.version,
+        action: "SIDE_PICK",
+        side,
+        map: name,
+      };
+      const wrongToken = new URL(other.url()).pathname.split("/").pop();
+      expect(
+        (
+          await request.post("/api/command", {
+            headers: { Authorization: "Bearer " + wrongToken },
+            data,
+          })
+        ).status(),
+      ).toBe(403);
+      expect((await request.post("/api/command", { data })).ok()).toBe(false);
+      await captain.evaluate(() => window.disconnectMatch());
+      await captain.reload();
+      const fullscreen = captain.locator(".cinematic-SIDE_SELECTION");
+      await expect(fullscreen.locator("h1")).toHaveText(name);
+      await expect(fullscreen.locator(".team-initials")).toHaveText("TB");
+      const logo = fullscreen.locator("img.team-mark");
+      await expect(logo).toHaveCSS("object-fit", "contain");
+      await expect(logo).toHaveJSProperty("naturalWidth", 60);
+      await expect(logo).toHaveJSProperty("naturalHeight", 30);
+      for (const [width, height] of [
+        [1920, 1080],
+        [1280, 720],
+        [390, 844],
+      ]) {
+        await captain.setViewportSize({ width, height });
+        const bounds = await fullscreen.boundingBox();
+        expect(bounds).toEqual({ x: 0, y: 0, width, height });
+        expect(
+          await fullscreen.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight,
+          ),
+        ).toBe(true);
+        await expect(fullscreen.locator(".map-image")).toHaveJSProperty(
+          "complete",
+          true,
+        );
+        expect(
+          await fullscreen
+            .locator(".map-image")
+            .evaluate((img) => img.naturalWidth),
+        ).toBe(1920);
+      }
+      await fullscreen
+        .getByRole("button", {
+          name: side === "CT" ? /Counter-Terrorists/ : /^T Terrorists$/,
+        })
+        .click();
+      await captain.getByRole("button", { name: "Confirm side pick" }).click();
+      const result = overlay.locator(".cinematic-SIDE_RESULT");
+      await expect(
+        result.locator(".cinematic-team .faction strong"),
+      ).toHaveText(expected);
+      await expect(view.locator(".cinematic-SIDE_RESULT h1")).toHaveText(name);
+      expect(
+        (
+          await request.post("/api/command", {
+            headers: {
+              Authorization:
+                "Bearer " + new URL(captain.url()).pathname.split("/").pop(),
+            },
+            data,
+          })
+        ).status(),
+      ).toBe(409);
+    };
+    await mapAction(b, "Dust2", "ban");
+    await mapAction(a, "Anubis", "pick");
+    await startingSides(b, a, "Anubis", "CT", ["T", "CT"]);
+    await mapAction(b, "Inferno", "pick");
+    await startingSides(a, b, "Inferno", "T", ["T", "CT"]);
+    await mapAction(a, "Mirage", "ban");
+    await mapAction(b, "Cache", "ban");
+    await expect(overlay.locator(".cinematic-DECIDER h1")).toHaveText("Nuke", {
+      timeout: 7000,
+    });
+    await expect(
+      overlay.locator(".cinematic-DECIDER .cinematic-team"),
+    ).toHaveCount(0);
+    await expect(overlay.locator(".obs-map.order strong")).toHaveText(
+      ["Anubis", "Inferno", "Nuke"],
+      { timeout: 9000 },
+    );
+    await expect(overlay.locator(".cinematic-DECIDER")).toHaveCount(0, {
+      timeout: 9000,
+    });
+    await expect(
+      overlay.getByText("Record knife-round winner", { exact: true }),
+    ).toBeVisible();
+    await overlay.reload();
+    await expect(overlay.locator(".cinematic")).toHaveCount(0);
+    await expect(
+      overlay.getByText("Knife round", { exact: true }),
+    ).toBeVisible();
     await expect(
       view.getByRole("heading", { name: "Final map order" }),
     ).toBeVisible();
@@ -120,7 +267,14 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       await request.get("/api/matches/" + publicId + "/result")
     ).json();
     expect(result.order.at(-1).action).toBe("DECIDER");
-    expect(result.status).toBe("COMPLETED");
+    expect(result.current.action).toBe("KNIFE_RESULT");
+    expect(
+      result.order.map(({ map, chooser, side }) => [map, chooser, side]),
+    ).toEqual([
+      ["Anubis", "B", "CT"],
+      ["Inferno", "A", "T"],
+      ["Nuke", null, null],
+    ]);
     expect(
       (
         await request.post("/api/command", {

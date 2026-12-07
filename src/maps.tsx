@@ -15,7 +15,7 @@ const crops: Record<string, number> = {
   vertigo: 50,
 };
 
-export function MapImage({ name }: { name: string }) {
+export function MapImage({ name, fullscreen = false }: { name: string; fullscreen?: boolean }) {
   const slug = name.toLowerCase().replace(/^de_/, "").replace(/\s/g, "");
   const [failed, setFailed] = useState(false);
   if (!Object.hasOwn(crops, slug) || failed)
@@ -24,9 +24,9 @@ export function MapImage({ name }: { name: string }) {
     <img
       className="map-image"
       alt=""
-      loading="lazy"
-      src={"/assets/maps/" + slug + ".webp"}
-      style={{ objectPosition: "50% " + crops[slug] + "%" }}
+      loading={fullscreen ? "eager" : "lazy"}
+      src={"/assets/maps/" + (fullscreen ? "full/" : "") + slug + ".webp"}
+      style={{ objectPosition: fullscreen ? "center" : "50% " + crops[slug] + "%" }}
       onError={() => setFailed(true)}
     />
   );

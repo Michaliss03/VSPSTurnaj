@@ -27,196 +27,6 @@ test("mobile homepage, artwork and creation form fit the viewport", async ({
   expect(await fits()).toBe(true);
 });
 
-test("live bans expand, show their name, and return the pillars in sequence", async ({
-  page,
-  request,
-  baseURL,
-}) => {
-  const creation = await request.post("/api/lobbies", {
-    data: { settings: { format: 3 } },
-  });
-  expect(creation.status()).toBe(201);
-  const { admin } = await creation.json();
-  const token = new URL(admin, baseURL).searchParams.get("token");
-  const headers = { Authorization: "Bearer " + token };
-  const snapshot = async () =>
-    (await request.get("/api/state", { headers })).json();
-  const { links } = await snapshot();
-  async function move(op, extra = {}) {
-    const { state } = await snapshot();
-    const response = await request.post("/api/command", {
-      headers,
-      data: { op, version: state.version, ...extra },
-    });
-    expect(response.status()).toBe(200);
-  }
-  await move("ready", { team: "A" });
-  await move("ready", { team: "B" });
-  await move("start");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(links.overlay + "?layout=pillars");
-  await expect(page.getByText("Reconnecting", { exact: true })).toHaveCount(0);
-  const original = await page.locator(".obs-map").evaluateAll((maps) =>
-    maps.map((map) => {
-      const { x, y, width, height } = map.getBoundingClientRect();
-      return { x, y, width, height };
-    }),
-  );
-  await move("action", { action: "BAN", map: "Inferno" });
-  await expect(page.locator(".obs-action-caption h1")).toHaveText("Inferno");
-  await expect(page.locator(".obs-action-caption span")).toHaveText("BAN");
-  await expect(page.locator(".obs-action-reveal")).toHaveCSS(
-    "animation-name",
-    "obs-ban-expand",
-  );
-  const atTime = (time) =>
-    page.evaluate((time) => {
-      for (const animation of document
-        .querySelector(".obs-stage")
-        .getAnimations({ subtree: true })) {
-        animation.pause();
-        animation.currentTime = time;
-      }
-      const rect = (element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return { x, y, width, height };
-      };
-      return {
-        reveal: rect(document.querySelector(".obs-action-reveal")),
-        left: rect(document.querySelector(".obs-action-away-left")),
-        right: rect(document.querySelector(".obs-action-away-right")),
-        caption: getComputedStyle(document.querySelector(".obs-action-caption"))
-          .opacity,
-        filter: getComputedStyle(
-          document.querySelector(".obs-action-reveal .map-image"),
-        ).filter,
-      };
-    }, time);
-  const expanded = await atTime(3400);
-  expect(expanded.reveal).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
-  expect(expanded.left.x + expanded.left.width).toBeLessThan(0);
-  expect(expanded.right.x).toBeGreaterThanOrEqual(1920);
-  expect(Number(expanded.caption)).toBe(1);
-  expect(expanded.filter).toContain("grayscale(1)");
-  const returning = await atTime(5190);
-  expect(Math.abs(returning.reveal.x - original[3].x)).toBeLessThan(2);
-  expect(Math.abs(returning.reveal.width - original[3].width)).toBeLessThan(2);
-  expect(Math.abs(returning.left.x - original[0].x)).toBeLessThan(2);
-  expect(Math.abs(returning.right.x - original[4].x)).toBeLessThan(2);
-  await page.waitForTimeout(1400);
-  await move("action", { action: "BAN", map: "Ancient" });
-  await expect(page.locator(".obs-map.AVAILABLE").first()).toContainText(
-    "Ancient",
-  );
-  await expect(page.locator(".obs-action-caption h1")).toHaveText("Ancient", {
-    timeout: 5000,
-  });
-  await expect(page.locator(".obs-action-reveal")).toHaveCount(0, {
-    timeout: 7000,
-  });
-  await expect(page.locator(".obs-map")).toHaveCount(7);
-  await expect(page.locator(".obs-map.BAN")).toHaveCount(2);
-  await expect(page.locator(".obs-map.BAN .map-image").first()).toHaveCSS(
-    "filter",
-    "grayscale(1) brightness(0.38)",
-  );
-});
-
-for (const format of [1, 3, 5]) {
-  test(`pillar overlay presents BO${format} veto and final maps`, async ({
-    page,
-    request,
-    baseURL,
-  }) => {
-    const creation = await request.post("/api/lobbies", {
-      data: {
-        settings: { format },
-        A: { name: "Alpha" },
-        B: { name: "Bravo" },
-      },
-    });
-    expect(creation.status()).toBe(201);
-    const { admin } = await creation.json();
-    const token = new URL(admin, baseURL).searchParams.get("token");
-    const headers = { Authorization: "Bearer " + token };
-    const snapshot = async () =>
-      (await request.get("/api/state", { headers })).json();
-    const { links } = await snapshot();
-    async function move(op, extra = {}) {
-      const { state } = await snapshot();
-      const response = await request.post("/api/command", {
-        headers,
-        data: { op, version: state.version, ...extra },
-      });
-      expect(response.status()).toBe(200);
-    }
-    await move("ready", { team: "A" });
-    await move("ready", { team: "B" });
-    await move("start");
-    const maps = ["Ancient", "Anubis", "Dust2", "Inferno", "Mirage", "Nuke"];
-    const actions =
-      format === 1
-        ? ["BAN", "BAN", "BAN", "BAN", "BAN", "BAN"]
-        : format === 3
-          ? ["BAN", "BAN", "PICK", "PICK", "BAN", "BAN"]
-          : ["BAN", "BAN", "PICK", "PICK", "PICK", "PICK"];
-    for (let i = 0; i < 5; i++)
-      await move("action", { action: actions[i], map: maps[i] });
-
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(links.overlay + "?layout=pillars");
-    await expect(page.getByText("Reconnecting", { exact: true })).toHaveCount(
-      0,
-    );
-    await expect(page.locator(".obs-map")).toHaveCount(7);
-    await move("action", { action: actions[5], map: maps[5] });
-    const reveal = page.locator(
-      actions[5] === "BAN"
-        ? ".obs-action-reveal-ban"
-        : ".obs-action-reveal-pick",
-    );
-    await expect(reveal).toHaveCount(1);
-    await expect(reveal).toHaveCSS("animation-name", "obs-ban-expand");
-    await expect(reveal.locator(".obs-action-caption span")).toHaveText(
-      actions[5],
-    );
-    await expect(page.locator(".obs-decider-caption h1")).toHaveText("Cache", {
-      timeout: 8000,
-    });
-    await expect(
-      page.locator(".obs-decider-reveal .map-image"),
-    ).toHaveAttribute("src", "/assets/maps/cache.webp");
-    if (format === 1) {
-      await expect(page.locator(".obs-decider-reveal")).toBeVisible();
-    } else {
-      await expect(page.locator(".obs-decider-reveal")).toHaveCount(0, {
-        timeout: 8000,
-      });
-      const picks =
-        format === 3
-          ? ["Dust2", "Inferno", "Cache"]
-          : ["Dust2", "Inferno", "Mirage", "Nuke", "Cache"];
-      await expect(page.locator(".obs-series .obs-map strong")).toHaveText(
-        picks,
-      );
-      await expect(page.locator(".obs-series .obs-map").first()).toContainText(
-        "Picked by Alpha",
-      );
-      await expect(page.locator(".obs-series .obs-map").nth(1)).toContainText(
-        "Picked by Bravo",
-      );
-      await expect(page.locator(".obs-series .obs-map").last()).toContainText(
-        "decider",
-      );
-      await page.reload();
-      await expect(page.locator(".obs-series .obs-map")).toHaveCount(format);
-      await expect(page.locator(".obs-decider-reveal")).toHaveCount(0);
-    }
-  });
-}
-
 test("active team link revocation and automatic timer pause reach live clients", async ({
   request,
   browser,
@@ -275,3 +85,78 @@ test("active team link revocation and automatic timer pause reach live clients",
     await watch.close();
   }
 });
+
+for (const format of [1, 5]) {
+  test(`BO${format} presents the last action, decider and ordered OBS results`, async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const created = await request.post("/api/lobbies", {
+      data: {
+        settings: {
+          format,
+          sides: "disabled",
+          bo1Label: "MATCH MAP",
+          presentation: {
+            banDurationMs: 1200,
+            pickDurationMs: 1200,
+            deciderDurationMs: 1700,
+          },
+        },
+      },
+    });
+    expect(created.status()).toBe(201);
+    const { admin } = await created.json();
+    const headers = {
+      Authorization:
+        "Bearer " + new URL(admin, baseURL).searchParams.get("token"),
+    };
+    const snapshot = async () =>
+      (await request.get("/api/state", { headers })).json();
+    const move = async (op, extra = {}) => {
+      const { state } = await snapshot();
+      expect(
+        (
+          await request.post("/api/command", {
+            headers,
+            data: { version: state.version, op, ...extra },
+          })
+        ).status(),
+      ).toBe(200);
+    };
+    await move("ready", { team: "A" });
+    await move("ready", { team: "B" });
+    await move("start");
+    const { links } = await snapshot();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(links.overlay + "?layout=pillars");
+    await expect(page.locator(".obs-map")).toHaveCount(7);
+    const maps = ["Ancient", "Anubis", "Dust2", "Inferno", "Mirage", "Nuke"];
+    for (const [index, map] of maps.entries()) {
+      const action = format === 1 || index < 2 ? "BAN" : "PICK";
+      await move("action", { action, map });
+      const reveal = page.locator(".cinematic-" + action);
+      await expect(reveal.locator("h1")).toHaveText(map);
+      await expect(reveal).toHaveCSS("animation-name", "none");
+      await expect
+        .poll(async () => (await snapshot()).state.presentation?.type)
+        .not.toBe(action);
+    }
+    const decider = page.locator(".cinematic-DECIDER");
+    await expect(decider.locator("h1")).toHaveText("Cache");
+    await expect(decider.locator(".cinematic-label")).toHaveText(
+      format === 1 ? "MATCH MAP" : "DECIDER",
+    );
+    await expect(decider.locator(".map-image")).toHaveAttribute(
+      "src",
+      "/assets/maps/full/cache.webp",
+    );
+    await expect(decider).toHaveCount(0);
+    const order = format === 1 ? ["Cache"] : [...maps.slice(2), "Cache"];
+    await expect(page.locator(".obs-series .obs-map strong")).toHaveText(order);
+    await page.reload();
+    await expect(page.locator(".obs-series .obs-map strong")).toHaveText(order);
+    await expect(page.locator(".cinematic")).toHaveCount(0);
+  });
+}

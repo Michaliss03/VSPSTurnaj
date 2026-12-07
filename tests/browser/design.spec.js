@@ -1,25 +1,25 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import path from "node:path";
 
 test("map banners, results, responsive board and broadcast layouts", async ({
   page,
   request,
   baseURL,
-}) => {
-  const output = path.resolve("artifacts", "screenshots");
+}, testInfo) => {
+  const output = testInfo.outputPath("screenshots");
   mkdirSync(output, { recursive: true });
   const capture = async (name) => {
     await page.locator(".map-image").evaluateAll(images => Promise.all(images.map(image => image.decode())));
     await expect(page.getByText("Reconnecting", {exact: true})).toHaveCount(0);
     await page.screenshot({
-      path: path.join(output, name + ".png"),
+      path: testInfo.outputPath("screenshots", name + ".png"),
       omitBackground: true,
     });
   };
   const created = await request.post("/api/lobbies", {
     data: {
-      settings: { title: "Summer Cup · Quarterfinal", format: 3, seconds: 120 },
+      settings: { title: "Summer Cup · Quarterfinal", format: 3, seconds: 120, sides: "disabled",
+        presentation: { banDurationMs: 0, pickDurationMs: 0, deciderDurationMs: 0 } },
       A: { name: "North Harbor" },
       B: { name: "Iron Valley" },
     },
@@ -49,10 +49,10 @@ test("map banners, results, responsive board and broadcast layouts", async ({
   const overlaySettings = page.locator(".obs-settings");
   await overlaySettings.locator("summary").click();
   await expect(overlaySettings.locator("select").first()).toHaveValue(
-    "pillars",
+    "cinematic",
   );
   await expect(overlaySettings.locator('input[readonly]')).toHaveValue(
-    /layout=pillars/,
+    /mode=cinematic&layout=compact/,
   );
   await move("ready", { team: "A" });
   await move("ready", { team: "B" });
@@ -164,7 +164,7 @@ test("map banners, results, responsive board and broadcast layouts", async ({
   await expect(page.locator(".obs-series .obs-map strong")).toHaveText([
     "Mirage", "Inferno", "Cache",
   ]);
-  await expect(page.locator(".obs-decider-reveal")).toHaveCount(0);
+  await expect(page.locator(".cinematic-DECIDER")).toHaveCount(0);
   await page.goto(links.overlay + "?layout=results");
   await expect(page.locator(".obs-map.order")).toHaveCount(3);
   await capture("obs-final-results");

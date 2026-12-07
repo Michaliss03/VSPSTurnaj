@@ -36,6 +36,15 @@ def limit(key, maximum, seconds):
     q.append(now)
 
 
+PRESENTATION_EVENTS = {
+    "BAN": "veto:map_banned",
+    "PICK": "veto:map_picked",
+    "DECIDER": "veto:decider_confirmed",
+    "SIDE_SELECTION": "side:selection_required",
+    "SIDE_RESULT": "side:selection_confirmed",
+}
+
+
 def notify(mid, name):
     for wake, data in clients.get(mid,{}).items():
         data["event"] = name
@@ -187,6 +196,7 @@ async def live(ws:WebSocket):
         notify(mid,"team:joined" if role in ("A","B") else "connection:status")
         received=asyncio.create_task(ws.receive_text())
         version=0
+        event_id=None
         async def send(event,payload):
             await ws.send_json(dict(event=event,matchId=mid,version=version,timestamp=time.time(),payload=payload))
         try:
@@ -198,6 +208,11 @@ async def live(ws:WebSocket):
                 if snap["state"]["version"]!=version or changed:
                     first=version==0
                     version=snap["state"]["version"]
+                    presentation=snap["state"].get("presentation")
+                    next_event_id=presentation["eventId"] if presentation else None
+                    if next_event_id != event_id:
+                        event=PRESENTATION_EVENTS[presentation["type"]] if presentation else "presentation:completed"
+                    event_id=next_event_id
                     snap["online"]=dict(Counter(x["role"] for x in clients[mid].values()))
                     await send("lobby:state" if first else event,snap)
                 waiter=asyncio.create_task(wake.wait())

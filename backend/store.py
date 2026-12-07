@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import (MetaData, Table, Column, String, Integer, Float, JSON, ForeignKey,
                         UniqueConstraint, create_engine, select, update, insert, event, text)
-from .domain import RuleError, require, reset, transition, expire
+from .domain import RuleError, require, reset, transition, expire, finish_presentation
 
 url = os.getenv("DATABASE_URL", "sqlite:///data/vetoline.db")
 if url == "sqlite:///data/vetoline.db":
@@ -112,14 +112,20 @@ def commit(token,c=None,timer_id=None):
             auth(db,token,None)
         now = time.time()
         expired = s["deadline"] is not None and now >= s["deadline"]
-        if timer_id and not expired:
+        presentation_end = (s.get("presentation") or {}).get("expiresAt")
+        presentation_due = presentation_end is not None and now >= presentation_end
+        if timer_id and not expired and not presentation_due:
             return None
         old = s["version"]
-        if not expired:
+        if not expired and not presentation_due:
             require(c.version==old,"This match changed. Review the current turn.",409)
         s.update(version=old+1,updatedAt=now)
         count = len(s["history"])
-        if expired:
+        previous_presentation = s.get("presentation")
+        if presentation_due:
+            finish_presentation(s, now)
+            op, role, detail = "presentation:completed", "timer", {}
+        elif expired:
             expire(s,now)
             op, role, detail = "timeout","timer",{"policy":s["settings"]["timeout"]}
         else:
@@ -133,12 +139,14 @@ def commit(token,c=None,timer_id=None):
             if op=="rotate":
                 db.execute(update(credentials).where(credentials.c.match==mid,credentials.c.role==c.team,credentials.c.revoked.is_(None)).values(revoked=now))
                 add_key(db,mid,c.team,token)
-        affected = db.execute(update(matches).where(matches.c.id==mid,matches.c.version==old).values(state=s,version=old+1,deadline=s["deadline"]))
+        affected = db.execute(update(matches).where(matches.c.id==mid,matches.c.version==old).values(state=s,version=old+1,deadline=(s.get("presentation") or {}).get("expiresAt") or s["deadline"]))
         require(affected.rowcount==1,"Concurrent update. Retry from current state.",409)
         detail.update(actions=s["history"][count:],status=s["status"])
+        if s.get("presentation") != previous_presentation:
+            detail.update(presentation=s.get("presentation"), previousPresentation=previous_presentation)
         log(db,s,op,role,now,detail)
-    if expired and not timer_id:
-        raise RuleError("Turn deadline passed. Review the updated match.",409)
+    if (expired or presentation_due) and not timer_id:
+        raise RuleError("Match phase changed. Review the updated match.",409)
     return s
 
 
