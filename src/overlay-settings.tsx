@@ -8,7 +8,7 @@ export function OverlaySettings({
   copy: (url: string) => void;
 }) {
   const [params, setParams] = useState(
-    () => new URLSearchParams("mode=cinematic&layout=compact"),
+    () => new URLSearchParams("mode=cinematic&layout=pillars"),
   );
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);

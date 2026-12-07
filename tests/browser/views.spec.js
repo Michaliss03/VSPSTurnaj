@@ -129,16 +129,59 @@ for (const format of [1, 5]) {
     await move("ready", { team: "B" });
     await move("start");
     const { links } = await snapshot();
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(links.overlay + "?layout=pillars");
+    await page.emulateMedia({
+      reducedMotion: format === 1 ? "reduce" : "no-preference",
+    });
+    await page.goto(links.overlay);
     await expect(page.locator(".obs-map")).toHaveCount(7);
     const maps = ["Ancient", "Anubis", "Dust2", "Inferno", "Mirage", "Nuke"];
     for (const [index, map] of maps.entries()) {
       const action = format === 1 || index < 2 ? "BAN" : "PICK";
       await move("action", { action, map });
-      const reveal = page.locator(".cinematic-" + action);
+      const reveal = page.locator(".obs-action-reveal-" + action.toLowerCase());
       await expect(reveal.locator("h1")).toHaveText(map);
-      await expect(reveal).toHaveCSS("animation-name", "none");
+      await expect(reveal).toHaveCSS(
+        "animation-name",
+        format === 1 ? "none" : "obs-ban-expand",
+      );
+      if (format === 5 && (index === 0 || index === 2)) {
+        const geometry = await reveal.evaluate((element) => {
+          const stage = element.closest(".obs-stage");
+          const selected = stage
+            .querySelector(".obs-action-selected")
+            .getBoundingClientRect();
+          for (const animation of stage.getAnimations({ subtree: true })) {
+            if (animation.animationName?.startsWith("obs-ban-")) {
+              const { delay, duration } = animation.effect.getTiming();
+              animation.pause();
+              animation.currentTime = delay + duration / 2;
+            }
+          }
+          const expanded = element.getBoundingClientRect();
+          const left = stage
+            .querySelector(".obs-action-away-left")
+            ?.getBoundingClientRect();
+          const right = stage
+            .querySelector(".obs-action-away-right")
+            ?.getBoundingClientRect();
+          return {
+            narrow: selected.width < innerWidth / 2,
+            fullscreen:
+              expanded.x === 0 &&
+              expanded.y === 0 &&
+              expanded.width === innerWidth &&
+              expanded.height === innerHeight,
+            leftOffscreen: !left || left.right <= 0,
+            rightOffscreen: !right || right.left >= innerWidth,
+          };
+        });
+        expect(geometry).toEqual({
+          narrow: true,
+          fullscreen: true,
+          leftOffscreen: true,
+          rightOffscreen: true,
+        });
+      }
       await expect
         .poll(async () => (await snapshot()).state.presentation?.type)
         .not.toBe(action);

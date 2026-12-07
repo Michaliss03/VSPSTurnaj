@@ -1,4 +1,4 @@
-import { type CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { Match, Presentation, Team, oppositeSide } from "./model";
 import { Cinematic, TeamLogo } from "./presentation";
 import { MapImage, decision } from "./maps";
@@ -15,12 +15,13 @@ function bounded(key: string, fallback: number, min: number, max: number) {
 function visible(key: string, initial = true) {
   return params.has(key) ? params.get(key) !== "false" : initial;
 }
-const requested = params.get("layout") || "compact";
+const defaultLayout = params.get("mode") === "compact" ? "compact" : "pillars";
+const requested = params.get("layout") || defaultLayout;
 const layout = ["compact", "full", "pillars", "results", "minimal"].includes(
   requested,
 )
   ? requested
-  : "compact";
+  : defaultLayout;
 const accent = params.get("accent") || "";
 const scale = bounded("scale", 1, 0.5, 1.5);
 
@@ -39,18 +40,63 @@ export function Broadcast({
   clock: number | null;
   online: boolean;
 }) {
-  const finalSeries = match.vetoComplete;
-  const maps =
-    layout === "results" || layout === "minimal" || finalSeries
-      ? match.order.map((p) => p.map)
-      : match.settings.maps.filter(
-          (name) => visible("banned") || decision(match, name).kind !== "BAN",
-        );
   const cinematic = visible(
     "cinematic",
     params.get("mode") !== "compact" &&
       (params.get("mode") === "cinematic" || layout === "pillars"),
   );
+  const action =
+    cinematic &&
+    layout === "pillars" &&
+    (event?.type === "BAN" || event?.type === "PICK")
+      ? event
+      : null;
+  const finalSeries = match.vetoComplete && !action;
+  const maps =
+    layout === "results" || layout === "minimal" || finalSeries
+      ? match.order.map((p) => p.map)
+      : match.settings.maps.filter(
+          (name) =>
+            action?.map === name ||
+            visible("banned") ||
+            decision(match, name).kind !== "BAN",
+        );
+  const actionIndex = action ? maps.indexOf(action.map) : -1;
+  const stage = useRef<HTMLElement>(null);
+  const selectedPillar = useRef<HTMLDivElement>(null);
+  const serverNow = useRef(now);
+  serverNow.current = now;
+
+  useLayoutEffect(() => {
+    const source = selectedPillar.current;
+    const style = stage.current?.style;
+    if (!action || !source || !style) return;
+
+    const measure = () => {
+      const { left, top, width, height } = source.getBoundingClientRect();
+      style.setProperty("--ban-left", left + "px");
+      style.setProperty("--ban-top", top + "px");
+      style.setProperty("--ban-width", width + "px");
+      style.setProperty("--ban-height", height + "px");
+    };
+    measure();
+    style.setProperty(
+      "--obs-action-duration",
+      (action.expiresAt ?? action.startedAt) - action.startedAt + "s",
+    );
+    style.setProperty(
+      "--obs-action-delay",
+      -Math.max(0, serverNow.current - action.startedAt) + "s",
+    );
+    const observer = new ResizeObserver(measure);
+    observer.observe(source);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [action?.eventId]);
+
   const style = {
     "--obs-accent": /^#?[\da-f]{6}$/i.test(accent)
       ? "#" + accent.replace("#", "")
@@ -61,6 +107,7 @@ export function Broadcast({
   } as CSSProperties;
   const overview = (
     <main
+      ref={stage}
       className={
         "obs-stage " +
         (layout === "pillars" ? "obs-pillars-stage " : "") +
@@ -92,13 +139,25 @@ export function Broadcast({
         </div>
         {maps.length > 0 && (
           <div className="obs-maps">
-            {maps.map((name) => {
+            {maps.map((name, index) => {
               const { kind, position, by } = decision(match, name);
               const pick = match.order.find((p) => p.map === name);
               return (
                 <div
                   key={name}
-                  className={"obs-map " + kind + (position ? " order" : "")}
+                  ref={index === actionIndex ? selectedPillar : undefined}
+                  className={
+                    "obs-map " +
+                    kind +
+                    (position ? " order" : "") +
+                    (actionIndex < 0
+                      ? ""
+                      : index === actionIndex
+                        ? " obs-action-selected"
+                        : index < actionIndex
+                          ? " obs-action-away-left"
+                          : " obs-action-away-right")
+                  }
                 >
                   {layout !== "minimal" && <MapImage name={name} />}
                   <strong>{name}</strong>
@@ -143,12 +202,29 @@ export function Broadcast({
           </div>
         )}
       </div>
+      {action && (
+        <div
+          key={action.eventId}
+          className={
+            "obs-action-reveal obs-action-reveal-" + action.type.toLowerCase()
+          }
+        >
+          <MapImage name={action.map} fullscreen />
+          <div className="obs-action-caption">
+            <span>{action.type}</span>
+            <h1>{action.map}</h1>
+            {(action.team === "A" || action.team === "B") && (
+              <p>{match.teams[action.team].name}</p>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
   return (
     <>
       {overview}
-      {cinematic && event && (
+      {cinematic && event && !action && (
         <Cinematic
           key={event.eventId}
           match={match}

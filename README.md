@@ -44,9 +44,9 @@ Timer values are 0–3600 seconds. Pause preserves remaining time. The first-ava
 
 ### OBS
 
-Add `/overlay/{publicId}` as an OBS Browser Source at 1920×1080 or 1280×720. **Cinematic Broadcast** (`?mode=cinematic`) shows timed full-screen map actions, the pending side selection and both starting sides after confirmation. **Compact Broadcast** (`?mode=compact`, also the default overlay link) displays veto status and map order on a transparent canvas. Add `&cinematic=true` to enable full-screen events for a compact-mode link. Customize the link in the administrator’s OBS configurator.
+Add `/overlay/{publicId}` as an OBS Browser Source at 1920×1080 or 1280×720. **Cinematic Broadcast** (`?mode=cinematic`) shows timed full-screen map actions, the pending side selection and both starting sides after confirmation. **Compact Broadcast** (`?mode=compact`) displays veto status and map order on a transparent canvas. Add `&cinematic=true` to enable full-screen events for a compact-mode link. Customize the link in the administrator’s OBS configurator.
 
-The `layout` parameter controls the persistent overlay. Use `compact` for the bottom bar, `pillars` for full-height columns, `full` for the entire pool, `results` for the ordered series, or `minimal` for a text summary. Legacy `?layout=pillars` links also show cinematic events. OBS and spectator links are read-only and reconnect to the current event without replaying expired presentations.
+The `layout` parameter controls the persistent overlay. Use `compact` for the bottom bar, `pillars` for full-height columns, `full` for the entire pool, `results` for the ordered series, or `minimal` for a text summary. The default overlay uses pillars. On a ban or pick, the other columns slide away and the selected map expands from its original column before the overview returns. OBS and spectator links are read-only and reconnect to the current event without replaying expired presentations.
 
 Example: `?layout=compact&position=top&scale=0.9&opacity=0.8&accent=55d4ee&logos=false&banned=true&timer=true&history=false`. Position is top or bottom. Scale ranges from 0.5 to 1.5, panel opacity from 0 to 1, and accent accepts a six-digit hex color. Canvas transparency defaults to true; explicitly requesting `transparent=false` adds an opaque backdrop. Invalid layout or color values use the defaults.
 

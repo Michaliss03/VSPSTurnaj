@@ -27,7 +27,9 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
         }
       };
     });
-    await p.goto(links[label]);
+    await p.goto(
+      links[label] + (label === "OBS overlay" ? "?mode=compact" : ""),
+    );
     if (label === "OBS overlay")
       await expect(p.locator(".obs-compact .obs-map")).toHaveCount(7);
     else await expect(p.getByText("Connected", { exact: true })).toBeVisible();
@@ -38,7 +40,7 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       ["Team A", "Team B", "Spectator", "Team A", "OBS overlay"].map(join),
     );
     const overlay = await compact.context().newPage();
-    await overlay.goto(links["OBS overlay"] + "?mode=cinematic");
+    await overlay.goto(links["OBS overlay"] + "?mode=cinematic&layout=compact");
     await expect(overlay.locator(".obs-map")).toHaveCount(7);
     await a.getByRole("button", { name: "team", exact: true }).click();
     await a.getByLabel("Team name").fill("Aurora");

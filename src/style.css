@@ -961,6 +961,112 @@ html.overlay-document,
   z-index: -1;
   background: rgba(145, 151, 155, 0.42);
 }
+.obs-pillars .obs-action-selected {
+  visibility: hidden;
+}
+.obs-pillars .obs-action-away-left {
+  animation: obs-ban-away-left var(--obs-action-duration) ease-in-out var(--obs-action-delay) both;
+}
+.obs-pillars .obs-action-away-right {
+  animation: obs-ban-away-right var(--obs-action-duration) ease-in-out var(--obs-action-delay) both;
+}
+@keyframes obs-ban-image {
+  0%, 20% { filter: grayscale(0) brightness(1); }
+  55%, 100% { filter: grayscale(1) brightness(0.38); }
+}
+@keyframes obs-ban-away-left {
+  0%, 100% { transform: translateX(0); }
+  20%, 75% { transform: translateX(-100vw); }
+}
+@keyframes obs-ban-away-right {
+  0%, 100% { transform: translateX(0); }
+  20%, 75% { transform: translateX(100vw); }
+}
+@keyframes obs-ban-expand {
+  0%, 100% {
+    left: var(--ban-left);
+    top: var(--ban-top);
+    width: var(--ban-width);
+    height: var(--ban-height);
+  }
+  20%, 75% {
+    left: 0;
+    top: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+}
+@keyframes obs-ban-caption {
+  0%, 15%, 90%, 100% { opacity: 0; }
+  25%, 70% { opacity: 1; }
+}
+@keyframes obs-ban-shade {
+  0%, 20% { opacity: 0; }
+  55%, 100% { opacity: 1; }
+}
+.obs-action-reveal {
+  position: fixed;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: #101416;
+  animation: obs-ban-expand var(--obs-action-duration) ease-in-out var(--obs-action-delay) both;
+}
+.obs-action-reveal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(145, 151, 155, 0.42);
+  animation: obs-ban-shade var(--obs-action-duration) ease-in-out var(--obs-action-delay) both;
+}
+.obs-action-reveal-ban .map-image {
+  filter: grayscale(1) brightness(0.38);
+  animation: obs-ban-image var(--obs-action-duration) ease-in-out var(--obs-action-delay) both;
+}
+.obs-action-caption {
+  text-align: center;
+  padding: 2rem;
+  text-shadow: 0 2px 24px #000;
+  animation: obs-ban-caption var(--obs-action-duration) ease-in-out var(--obs-action-delay) both;
+}
+.obs-action-caption span {
+  color: var(--ban);
+  font-size: clamp(1.5rem, 3vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+}
+.obs-action-caption h1 {
+  font-size: clamp(4rem, 12vw, 12rem);
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+.obs-action-caption p {
+  margin-top: 1em;
+  font-size: clamp(1rem, 2vw, 1.8rem);
+}
+.obs-action-reveal-pick::after {
+  background: rgba(8, 24, 21, 0.3);
+}
+.obs-action-reveal-pick .obs-action-caption span {
+  color: var(--pick);
+}
+@media (prefers-reduced-motion: reduce) {
+  .obs-pillars .obs-action-away-left,
+  .obs-pillars .obs-action-away-right,
+  .obs-action-reveal,
+  .obs-action-reveal::after,
+  .obs-action-reveal-ban .map-image,
+  .obs-action-caption { animation: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .obs-series .obs-map { animation: obs-series-enter 0.7s ease-out both; }
 }

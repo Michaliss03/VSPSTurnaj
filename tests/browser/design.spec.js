@@ -52,7 +52,7 @@ test("map banners, results, responsive board and broadcast layouts", async ({
     "cinematic",
   );
   await expect(overlaySettings.locator('input[readonly]')).toHaveValue(
-    /mode=cinematic&layout=compact/,
+    /mode=cinematic&layout=pillars/,
   );
   await move("ready", { team: "A" });
   await move("ready", { team: "B" });
