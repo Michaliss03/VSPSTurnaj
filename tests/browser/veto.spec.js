@@ -149,9 +149,16 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       const waiting = overlay.locator(".cinematic-SIDE_SELECTION");
       await expect(waiting.locator("h1")).toHaveText(name, { timeout: 7000 });
       await expect(waiting.getByRole("button")).toHaveCount(0);
-      await expect(other.locator(".cinematic").getByRole("button")).toHaveCount(
-        0,
+      const panel = (page) =>
+        page.getByRole("region", { name: "Choose starting side · " + name });
+      const sides = panel(captain);
+      await expect(sides.getByText("Your turn to choose")).toBeVisible();
+      const names = await sides.locator(".side-chooser strong").textContent();
+      await expect(panel(other).locator(".side-chooser strong")).toHaveText(
+        names,
       );
+      await expect(panel(other).getByRole("button")).toHaveCount(0);
+      await expect(panel(view).getByRole("button")).toHaveCount(0);
       const publicId = new URL(links.Spectator).pathname.split("/").pop();
       const { state: pending } = await (
         await request.get("/api/state?public=" + publicId)
@@ -175,10 +182,8 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       expect((await request.post("/api/command", { data })).ok()).toBe(false);
       await captain.evaluate(() => window.disconnectMatch());
       await captain.reload();
-      const fullscreen = captain.locator(".cinematic-SIDE_SELECTION");
-      await expect(fullscreen.locator("h1")).toHaveText(name);
-      await expect(fullscreen.locator(".team-initials")).toHaveText("TB");
-      const logo = fullscreen.locator("img.team-mark");
+      await expect(sides).toBeVisible();
+      const logo = captain.locator(".squad img.team-mark");
       await expect(logo).toHaveCSS("object-fit", "contain");
       await expect(logo).toHaveJSProperty("naturalWidth", 60);
       await expect(logo).toHaveJSProperty("naturalHeight", 30);
@@ -188,26 +193,14 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
         [390, 844],
       ]) {
         await captain.setViewportSize({ width, height });
-        const bounds = await fullscreen.boundingBox();
-        expect(bounds).toEqual({ x: 0, y: 0, width, height });
-        expect(
-          await fullscreen.evaluate(
-            (el) =>
-              el.scrollWidth <= el.clientWidth &&
-              el.scrollHeight <= el.clientHeight,
-          ),
-        ).toBe(true);
-        await expect(fullscreen.locator(".map-image")).toHaveJSProperty(
-          "complete",
-          true,
-        );
-        expect(
-          await fullscreen
-            .locator(".map-image")
-            .evaluate((img) => img.naturalWidth),
-        ).toBe(1920);
+        const bounds = await sides.boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+        await expect(
+          captain.getByRole("heading", { name: "Map pool" }),
+        ).toBeVisible();
       }
-      await fullscreen
+      await sides
         .getByRole("button", {
           name: side === "CT" ? /Counter-Terrorists/ : /^T Terrorists$/,
         })
@@ -217,7 +210,24 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       await expect(
         result.locator(".cinematic-team .faction strong"),
       ).toHaveText(expected);
-      await expect(view.locator(".cinematic-SIDE_RESULT h1")).toHaveText(name);
+      const confirmed = view.getByRole("status", {
+        name: "Starting sides confirmed · " + name,
+      });
+      await expect(confirmed.getByRole("listitem").first()).toContainText(
+        names,
+      );
+      await expect(confirmed.getByRole("listitem").first()).toContainText(
+        "Chose",
+      );
+      await expect(confirmed.locator(".faction strong")).toHaveText(
+        side === "CT" ? ["CT", "T"] : ["T", "CT"],
+      );
+      const saved = view
+        .locator(".order")
+        .filter({ has: view.getByText(name, { exact: true }) });
+      await expect(saved.locator(".faction strong")).toHaveText(
+        side === "CT" ? ["CT", "T"] : ["T", "CT"],
+      );
       expect(
         (
           await request.post("/api/command", {

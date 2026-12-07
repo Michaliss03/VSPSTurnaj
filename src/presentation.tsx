@@ -38,7 +38,7 @@ export function TeamLogo({
   );
 }
 
-function Faction({ side }: { side: Side }) {
+export function Faction({ side }: { side: Side }) {
   return (
     <span className={"faction faction-" + side}>
       <svg
@@ -63,16 +63,12 @@ export function Cinematic({
   match,
   event,
   now,
-  choose,
-  controls,
   status,
   logos = true,
 }: {
   match: Match;
   event: Presentation;
   now: number;
-  choose?: (side: Side) => void;
-  controls?: ReactNode;
   status?: ReactNode;
   logos?: boolean;
 }) {
@@ -115,13 +111,8 @@ export function Cinematic({
           <>
             {pending && (
               <p className="cinematic-instruction" aria-live="polite">
-                {choose
-                  ? acting
-                    ? acting.name + " — choose starting side"
-                    : "Assign starting side"
-                  : "Waiting for " +
-                    (acting?.name ?? "the administrator") +
-                    " to choose a side"}
+                Waiting for {acting?.name ?? "the administrator"} to choose a
+                side
               </p>
             )}
             <div className="cinematic-teams">
@@ -139,7 +130,11 @@ export function Cinematic({
                     <h2>{identity.name}</h2>
                     {result && side && (
                       <div className="cinematic-side">
-                        <span>Starts</span>
+                        <span>
+                          {id === pick.chooser && pick.method !== "admin"
+                            ? "Chose"
+                            : "Starts"}
+                        </span>
                         <Faction side={side} />
                       </div>
                     )}
@@ -147,19 +142,6 @@ export function Cinematic({
                 );
               })}
             </div>
-            {pending && controls}
-            {pending && choose && (
-              <div className="cinematic-options">
-                {(["CT", "T"] as Side[]).map((side) => (
-                  <button key={side} type="button" onClick={() => choose(side)}>
-                    <Faction side={side} />
-                    <span>
-                      {side === "CT" ? "Counter-Terrorists" : "Terrorists"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
           </>
         ) : (
           acting && (

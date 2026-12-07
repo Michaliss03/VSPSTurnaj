@@ -6,6 +6,8 @@ import {
   Command,
   Identity,
   Match,
+  Pick,
+  Side,
   oppositeSide,
   Team,
   route,
@@ -17,7 +19,38 @@ import { OverlaySettings } from "./overlay-settings";
 import { Broadcast } from "./overlay";
 import { MapBanner, decision } from "./maps";
 import { useMatch } from "./live";
-import { Cinematic, TeamLogo } from "./presentation";
+import { Cinematic, Faction, TeamLogo } from "./presentation";
+
+const sideNames: Record<Side, string> = {
+  CT: "Counter-Terrorists",
+  T: "Terrorists",
+};
+
+function SideAssignments({ match, pick }: { match: Match; pick: Pick }) {
+  const { chooser, side } = pick;
+  if (!chooser || !side) return null;
+  const opponent = chooser === "A" ? "B" : "A";
+  return (
+    <ul className="side-assignments" aria-label="Starting sides">
+      {([chooser, opponent] as const).map((id) => {
+        const faction = id === chooser ? side : oppositeSide(side);
+        return (
+          <li key={id}>
+            <span>
+              <strong>{match.teams[id].name}</strong>
+              <small>
+                {id === chooser && pick.method !== "admin"
+                  ? "Chose"
+                  : "Starts as"}
+              </small>
+            </span>
+            <Faction side={faction} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function Result({ s }: { s: Match }) {
   return (
@@ -30,11 +63,7 @@ function Result({ s }: { s: Match }) {
             {p.team ? "Picked by " + s.teams[p.team].name : "Decider"}
           </span>
           {p.side && p.chooser ? (
-            <b>
-              {s.teams[p.chooser].name} · {p.side} /{" "}
-              {s.teams[p.chooser === "A" ? "B" : "A"].name} ·{" "}
-              {oppositeSide(p.side)}
-            </b>
+            <SideAssignments match={s} pick={p} />
           ) : (
             s.settings.sides !== "disabled" && (
               <b>
@@ -179,7 +208,17 @@ export function Board({ cat }: { cat: Catalog }) {
       />
     );
   const choosing = canAct && cur?.action === "SIDE_PICK";
-  const choose = (side: string) =>
+  const sidePending = cur?.action === "SIDE_PICK" && s.status === "IN_PROGRESS";
+  const sideResult =
+    event?.type === "SIDE_RESULT"
+      ? s.order.find((pick) => pick.map === event.map)
+      : undefined;
+  const fullscreen =
+    event?.type === "SIDE_SELECTION" || event?.type === "SIDE_RESULT"
+      ? null
+      : event;
+  const sidePick = s.order.find((pick) => pick.map === sideMap);
+  const choose = (side: Side) =>
     send(
       {
         op: "action",
@@ -214,10 +253,10 @@ export function Board({ cat }: { cat: Catalog }) {
   );
   return (
     <>
-      <div inert={!!event || !!confirm}>
+      <div inert={!!fullscreen || !!confirm}>
         <Header />
       </div>
-      <main className="wrap match-page" inert={!!event || !!confirm}>
+      <main className="wrap match-page" inert={!!fullscreen || !!confirm}>
         <div className="match-title">
           <div className="match-identity">
             <h1>{s.settings.title}</h1>
@@ -231,14 +270,86 @@ export function Board({ cat }: { cat: Catalog }) {
           </span>
         </div>
         {teamHeader}
-        <div className="turn" aria-live="polite" key={banner}>
-          <strong>{instruction}</strong>
-          {sideMap && <span>{sideMap}</span>}
-          {clock !== null && (
-            <b className={clock <= 10 ? "urgent" : ""}>{clock}s</b>
-          )}
-          {s.pauseReason && <span>{s.pauseReason}</span>}
-        </div>
+        {sidePending ? (
+          <section className="side-turn" aria-labelledby="side-turn-title">
+            <div className="side-turn-heading">
+              <div>
+                <h2 id="side-turn-title">Choose starting side · {sideMap}</h2>
+                {sidePick?.team && (
+                  <small>Map picked by {teamName(sidePick.team)}</small>
+                )}
+              </div>
+              {clock !== null && (
+                <time aria-label="Turn time remaining">{clock}s</time>
+              )}
+            </div>
+            <div className="side-turn-body">
+              <div className="side-chooser">
+                {(cur.team === "A" || cur.team === "B") && (
+                  <TeamLogo team={s.teams[cur.team]} className="logo" />
+                )}
+                <div>
+                  <strong>{teamName(cur.team)}</strong>
+                  <small>
+                    {role === cur.team
+                      ? "Your turn to choose"
+                      : "Choosing the starting side"}
+                  </small>
+                </div>
+              </div>
+              {role === cur.team && (
+                <div className="side-controls">
+                  {cur.team === "admin" && (
+                    <label>
+                      Assign side to
+                      <select
+                        value={assigned}
+                        onChange={(e) => D(e.target.value as Team)}
+                      >
+                        <option value="A">{teamName("A")}</option>
+                        <option value="B">{teamName("B")}</option>
+                      </select>
+                    </label>
+                  )}
+                  <div className="side-options">
+                    {(["CT", "T"] as Side[]).map((side) => (
+                      <button
+                        key={side}
+                        type="button"
+                        disabled={!choosing}
+                        onClick={() => choose(side)}
+                      >
+                        <Faction side={side} />
+                        <span>{sideNames[side]}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        ) : (
+          <div className="turn" aria-live="polite" key={banner}>
+            <strong>{instruction}</strong>
+            {sideMap && <span>{sideMap}</span>}
+            {clock !== null && (
+              <b className={clock <= 10 ? "urgent" : ""}>{clock}s</b>
+            )}
+            {s.pauseReason && <span>{s.pauseReason}</span>}
+          </div>
+        )}
+        {sideResult && (
+          <section
+            className="side-turn side-confirmed"
+            role="status"
+            aria-label={"Starting sides confirmed · " + sideResult.map}
+          >
+            <div className="side-turn-heading">
+              <h2>Starting sides confirmed · {sideResult.map}</h2>
+            </div>
+            <SideAssignments match={s} pick={sideResult} />
+          </section>
+        )}
         {error && <p role="alert">{error}</p>}
         {msg && <p role="status">{msg}</p>}
         {(admin || (team && open) || tab === "team") && (
@@ -312,41 +423,6 @@ export function Board({ cat }: { cat: Catalog }) {
               </section>
               <aside className="side-column">
                 {" "}
-                {!event && choosing && (
-                  <div className="actions panel">
-                    {cur.team === "admin" && (
-                      <label>
-                        Assign side to
-                        <select
-                          value={assigned}
-                          onChange={(e) => D(e.target.value as Team)}
-                        >
-                          <option value="A">{teamName("A")}</option>
-                          <option value="B">{teamName("B")}</option>
-                        </select>
-                      </label>
-                    )}
-                    {["T", "CT"].map((side) => (
-                      <button
-                        key={side}
-                        onClick={() =>
-                          send(
-                            {
-                              op: "action",
-                              action: "SIDE_PICK",
-                              map: sideMap,
-                              side,
-                              team: assigned,
-                            },
-                            s.settings.confirm,
-                          )
-                        }
-                      >
-                        Start {side}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 {!overlay && canAct && cur?.action === "KNIFE_RESULT" && (
                   <div className="actions panel">
                     {(["A", "B"] as Team[]).map((t) => (
@@ -622,48 +698,13 @@ export function Board({ cat }: { cat: Catalog }) {
           </section>
         )}
       </main>
-      {event && (
+      {fullscreen && (
         <div inert={!!confirm}>
           <Cinematic
-            key={event.eventId}
+            key={fullscreen.eventId}
             match={s}
-            event={event}
+            event={fullscreen}
             now={serverNow}
-            choose={choosing ? choose : undefined}
-            controls={
-              choosing &&
-              cur.team === "admin" && (
-                <label>
-                  Assign side to{" "}
-                  <select
-                    value={assigned}
-                    onChange={(e) => D(e.target.value as Team)}
-                  >
-                    <option value="A">{teamName("A")}</option>
-                    <option value="B">{teamName("B")}</option>
-                  </select>
-                </label>
-              )
-            }
-            status={
-              event.type === "SIDE_SELECTION" && (
-                <>
-                  {clock !== null && (
-                    <time aria-label="Turn time remaining">{clock}s</time>
-                  )}
-                  {error && <p role="alert">{error}</p>}
-                  {!online && <p role="status">Reconnecting…</p>}
-                  {admin && online && (
-                    <button
-                      className="cinematic-pause"
-                      onClick={() => send({ op: "pause" })}
-                    >
-                      Pause match
-                    </button>
-                  )}
-                </>
-              )
-            }
           />
         </div>
       )}
@@ -680,9 +721,9 @@ export function Board({ cat }: { cat: Catalog }) {
           >
             <small>CONFIRM ACTION</small>
             <h2 id="confirmtitle">
-              {words(confirm.c.action || confirm.c.op)}{" "}
-              {confirm.c.map || confirm.c.team || "match"}
-              {confirm.c.side ? " · " + confirm.c.side : ""}?
+              {confirm.c.action === "SIDE_PICK" && confirm.c.side
+                ? `${teamName(confirm.c.team ?? cur?.team)} starts ${confirm.c.side} on ${confirm.c.map}?`
+                : `${words(confirm.c.action || confirm.c.op)} ${confirm.c.map || confirm.c.team || "match"}?`}
             </h2>
             <div className="actions">
               <button autoFocus onClick={() => C(null)}>

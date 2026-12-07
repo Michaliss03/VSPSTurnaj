@@ -1471,3 +1471,104 @@ html.overlay-document,
 @media (prefers-reduced-motion: reduce) {
   .cinematic, .cinematic-content, .cinematic > .map-image { animation: none; }
 }
+
+.side-turn {
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  background: #19242a;
+}
+.side-turn-heading,
+.side-turn-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 12px;
+}
+.side-turn-heading {
+  background: #1b2c32;
+}
+.side-turn-heading h2 {
+  font-size: 1rem;
+}
+.side-turn-heading small,
+.side-chooser small,
+.side-assignments small {
+  display: block;
+  color: var(--muted);
+  font-size: .78rem;
+}
+.side-turn time {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.side-chooser,
+.side-controls,
+.side-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.side-chooser strong,
+.side-assignments strong {
+  overflow-wrap: anywhere;
+}
+.side-chooser strong {
+  color: var(--accent);
+}
+.side-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+}
+.side-options .faction,
+.side-assignments .faction {
+  flex: none;
+  font-size: .9rem;
+  gap: 4px;
+}
+.side-assignments {
+  display: grid;
+  padding: 0;
+  margin: 3px 0 0;
+  list-style: none;
+  gap: 3px;
+  min-width: 0;
+}
+.order > .side-assignments {
+  grid-column: 2;
+}
+.side-assignments li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  background: #1b2c32;
+  border-left: 2px solid var(--line);
+  font-size: .83rem;
+}
+.side-confirmed > .side-assignments {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 6px 12px 9px;
+}
+@media (max-width: 560px) {
+  .side-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    width: 100%;
+  }
+  .side-controls {
+    width: 100%;
+  }
+  .side-options button {
+    flex-direction: column;
+    text-align: center;
+  }
+}
