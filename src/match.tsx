@@ -17,7 +17,7 @@ import {
 } from "./model";
 import { OverlaySettings } from "./overlay-settings";
 import { Broadcast } from "./overlay";
-import { MapBanner, decision } from "./maps";
+import { MapBanner, MapImage, decision } from "./maps";
 import { useMatch } from "./live";
 import { Cinematic, Faction, TeamLogo } from "./presentation";
 
@@ -229,6 +229,22 @@ export function Board({ cat }: { cat: Catalog }) {
       },
       s.settings.confirm,
     );
+  const teamSideFullscreen = team && (sidePending || !!sideResult);
+  const sideButtons = (className: string) => (
+    <div className={className}>
+      {(["CT", "T"] as Side[]).map((side) => (
+        <button
+          key={side}
+          type="button"
+          disabled={!choosing}
+          onClick={() => choose(side)}
+        >
+          <Faction side={side} />
+          <span>{sideNames[side]}</span>
+        </button>
+      ))}
+    </div>
+  );
   const teamHeader = (
     <div className="versus">
       {(["A", "B"] as Team[]).map((t, i) => (
@@ -253,10 +269,13 @@ export function Board({ cat }: { cat: Catalog }) {
   );
   return (
     <>
-      <div inert={!!fullscreen || !!confirm}>
+      <div inert={!!fullscreen || teamSideFullscreen || !!confirm}>
         <Header />
       </div>
-      <main className="wrap match-page" inert={!!fullscreen || !!confirm}>
+      <main
+        className="wrap match-page"
+        inert={!!fullscreen || teamSideFullscreen || !!confirm}
+      >
         <div className="match-title">
           <div className="match-identity">
             <h1>{s.settings.title}</h1>
@@ -270,7 +289,7 @@ export function Board({ cat }: { cat: Catalog }) {
           </span>
         </div>
         {teamHeader}
-        {sidePending ? (
+        {sidePending && !teamSideFullscreen ? (
           <section className="side-turn" aria-labelledby="side-turn-title">
             <div className="side-turn-heading">
               <div>
@@ -311,19 +330,7 @@ export function Board({ cat }: { cat: Catalog }) {
                       </select>
                     </label>
                   )}
-                  <div className="side-options">
-                    {(["CT", "T"] as Side[]).map((side) => (
-                      <button
-                        key={side}
-                        type="button"
-                        disabled={!choosing}
-                        onClick={() => choose(side)}
-                      >
-                        <Faction side={side} />
-                        <span>{sideNames[side]}</span>
-                      </button>
-                    ))}
-                  </div>
+                  {sideButtons("side-options")}
                 </div>
               )}
             </div>
@@ -338,7 +345,7 @@ export function Board({ cat }: { cat: Catalog }) {
             {s.pauseReason && <span>{s.pauseReason}</span>}
           </div>
         )}
-        {sideResult && (
+        {sideResult && !teamSideFullscreen && (
           <section
             className="side-turn side-confirmed"
             role="status"
@@ -698,6 +705,80 @@ export function Board({ cat }: { cat: Catalog }) {
           </section>
         )}
       </main>
+      {teamSideFullscreen && (
+        <section
+          className="cinematic team-side-fullscreen"
+          aria-label={
+            sideResult
+              ? "Starting sides confirmed · " + sideResult.map
+              : "Choose starting side · " + sideMap
+          }
+          inert={!!confirm}
+        >
+          <MapImage
+            key={sideResult?.map ?? sideMap}
+            name={sideResult?.map ?? sideMap}
+            fullscreen
+          />
+          <div className="cinematic-content">
+            <p className="cinematic-label">
+              {sideResult ? "Starting sides confirmed" : "Choose starting side"}
+            </p>
+            <h1>{sideResult?.map ?? sideMap}</h1>
+            {sidePending ? (
+              <>
+                <p className="cinematic-instruction" aria-live="polite">
+                  {role === cur.team
+                    ? "Your turn to choose"
+                    : teamName(cur.team) + " is choosing the starting side"}
+                </p>
+                {sidePick?.team && (
+                  <small>Map picked by {teamName(sidePick.team)}</small>
+                )}
+              </>
+            ) : null}
+            <div className="cinematic-teams">
+              {(["A", "B"] as Team[]).map((id) => {
+                const acting = id === (sideResult?.chooser ?? cur?.team);
+                const side =
+                  sideResult?.side &&
+                  (acting ? sideResult.side : oppositeSide(sideResult.side));
+                return (
+                  <div
+                    key={id}
+                    className={
+                      "cinematic-team" + (acting ? " cinematic-acting" : "")
+                    }
+                  >
+                    <TeamLogo team={s.teams[id]} />
+                    <h2>{s.teams[id].name}</h2>
+                    {side ? (
+                      <div className="cinematic-side">
+                        <span>
+                          {acting && sideResult?.method !== "admin"
+                            ? "Chose"
+                            : "Starts as"}
+                        </span>
+                        <Faction side={side} />
+                      </div>
+                    ) : (
+                      acting && <small>Choosing the starting side</small>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {sidePending &&
+              role === cur.team &&
+              sideButtons("cinematic-options")}
+            {sidePending && clock !== null && (
+              <time aria-label="Turn time remaining">{clock}s</time>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {!online && <p role="status">Reconnecting…</p>}
+          </div>
+        </section>
+      )}
       {fullscreen && (
         <div inert={!!confirm}>
           <Cinematic

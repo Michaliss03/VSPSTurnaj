@@ -153,8 +153,8 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
         page.getByRole("region", { name: "Choose starting side · " + name });
       const sides = panel(captain);
       await expect(sides.getByText("Your turn to choose")).toBeVisible();
-      const names = await sides.locator(".side-chooser strong").textContent();
-      await expect(panel(other).locator(".side-chooser strong")).toHaveText(
+      const names = await sides.locator(".cinematic-acting h2").textContent();
+      await expect(panel(other).locator(".cinematic-acting h2")).toHaveText(
         names,
       );
       await expect(panel(other).getByRole("button")).toHaveCount(0);
@@ -183,7 +183,7 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       await captain.evaluate(() => window.disconnectMatch());
       await captain.reload();
       await expect(sides).toBeVisible();
-      const logo = captain.locator(".squad img.team-mark");
+      const logo = sides.locator("img.team-mark");
       await expect(logo).toHaveCSS("object-fit", "contain");
       await expect(logo).toHaveJSProperty("naturalWidth", 60);
       await expect(logo).toHaveJSProperty("naturalHeight", 30);
@@ -193,12 +193,12 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
         [390, 844],
       ]) {
         await captain.setViewportSize({ width, height });
+        await expect(sides.locator(".map-image")).toHaveJSProperty(
+          "naturalWidth",
+          1920,
+        );
         const bounds = await sides.boundingBox();
-        expect(bounds.x).toBeGreaterThanOrEqual(0);
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-        await expect(
-          captain.getByRole("heading", { name: "Map pool" }),
-        ).toBeVisible();
+        expect(bounds).toEqual({ x: 0, y: 0, width, height });
       }
       await sides
         .getByRole("button", {
@@ -210,6 +210,13 @@ test("independent captains, race, reconnect, live spectator and BO3 results", as
       await expect(
         result.locator(".cinematic-team .faction strong"),
       ).toHaveText(expected);
+      const teamResult = captain.getByRole("region", {
+        name: "Starting sides confirmed · " + name,
+      });
+      await expect(teamResult.locator(".cinematic-acting h2")).toHaveText(
+        names,
+      );
+      await expect(teamResult.locator(".faction strong")).toHaveText(expected);
       const confirmed = view.getByRole("status", {
         name: "Starting sides confirmed · " + name,
       });
